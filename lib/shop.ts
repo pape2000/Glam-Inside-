@@ -3,6 +3,7 @@ import { unstable_cache } from "next/cache";
 import { dbReady, sql } from "./db";
 import { fold, type Feature } from "./catalogue";
 import { isEligible, promotionBlocker, unitDiscount, type Promotion, type Zone } from "./pricing";
+import { release } from "./settings";
 
 export type Tag = { id: number; name: string; slug: string; tone: string };
 export type Card = {
@@ -13,7 +14,7 @@ export type Category = { id: number; parent_id: number | null; name: string; slu
 export type Variant = { id: number; name: string; price: number | null; stock: number | null };
 export type Product = Card & { description: string; features: Feature[]; stock: number | null; sku: string | null; images: { id: string; alt: string }[]; variants: Variant[]; related: Card[]; suggested: Card[]; crumbs: { name: string; slug: string }[] };
 
-const cached = <A extends unknown[], R>(name: string, fn: (...a: A) => Promise<R>) => unstable_cache(fn, [name], { tags: ["catalog"], revalidate: 300 });
+const cached = <A extends unknown[], R>(name: string, fn: (...a: A) => Promise<R>) => unstable_cache(fn, [name, release], { tags: ["catalog"], revalidate: 300 });
 const cols = () => sql`id, slug, name, kind, price, compare_at, available, image_id, image2_id, category_ids, tags, variant_count`;
 const visible = () => sql`status in ('published','sold_out')`;
 const newest = () => sql`published_at desc nulls last, case when external_id ~ '^[0-9]{1,18}$' then external_id::bigint end desc nulls last, id desc`;
@@ -30,7 +31,7 @@ export async function loadPromotions(where: "automatic" | { code: string }): Pro
     minAmount: r.min_amount, appliesTo: r.applies_to, productIds: r.inc.map(Number), excludedIds: r.exc.map(Number), categoryIds: r.cat.map(Number),
   }));
 }
-const autoPromos = unstable_cache(() => loadPromotions("automatic"), ["auto-promos"], { tags: ["catalog"], revalidate: 60 });
+const autoPromos = unstable_cache(() => loadPromotions("automatic"), ["auto-promos", release], { tags: ["catalog"], revalidate: 60 });
 
 /** Affiche sur les cartes le prix réellement obtenu grâce aux promotions automatiques sans condition de montant. */
 async function withPromos<T extends Card>(cards: T[]): Promise<T[]> {
@@ -125,10 +126,10 @@ export const getZones = unstable_cache(async (): Promise<Zone[]> => {
   if (!dbReady) return [];
   return (await sql`select id, name, areas, fee, free_from, delay, on_call from delivery_zones where active order by position, id`)
     .map((z) => ({ id: z.id, name: z.name, areas: z.areas, fee: z.fee, freeFrom: z.free_from, delay: z.delay, onCall: z.on_call }));
-}, ["zones"], { tags: ["catalog"], revalidate: 300 });
+}, ["zones", release], { tags: ["catalog"], revalidate: 300 });
 
 export const getPublishedSections = unstable_cache(async () => {
   if (!dbReady) return [];
   const [r] = await sql`select snapshot from section_publications order by id desc limit 1`;
   return (r?.snapshot ?? []) as { id: string; type: string; name: string; content: Record<string, unknown>; enabled: boolean }[];
-}, ["sections"], { tags: ["site"], revalidate: 3600 });
+}, ["sections", release], { tags: ["site"], revalidate: 3600 });

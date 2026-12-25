@@ -25,6 +25,8 @@ export async function readSettings(): Promise<SiteSettings> {
   const o = Object.fromEntries(rows.map((r) => [r.key, r.value]));
   return { brand: { ...FALLBACK.brand, ...o.brand }, contact: { ...FALLBACK.contact, ...o.contact }, visitors: { ...FALLBACK.visitors, ...o.visitors }, pages: o.pages ?? {}, socials: [...socials], pixels: [...pixels] };
 }
-export const getSettings = unstable_cache(readSettings, ["settings"], { tags: ["site"], revalidate: 3600 });
+/** Le cache de Vercel survit aux déploiements : l'identifiant du déploiement dans la clé évite d'afficher d'anciennes données après une migration. */
+export const release = process.env.VERCEL_DEPLOYMENT_ID ?? "local";
+export const getSettings = unstable_cache(readSettings, ["settings", release], { tags: ["site"], revalidate: 3600 });
 export const siteUrl = () =>
   (process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`) || "http://localhost:3000").replace(/\/$/, "");
