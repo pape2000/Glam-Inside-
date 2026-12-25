@@ -1,0 +1,122 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { getCategories, pickProducts, type Card, type Category } from "@/lib/shop";
+import { getSettings } from "@/lib/settings";
+import type { Section } from "@/lib/section-types";
+import { Icon, Img, Price } from "@/components/ui";
+import { ProductCard } from "./card";
+import { Carousel, Newsletter } from "./section-client";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+type C = Record<string, any>;
+const THEME: Record<string, string> = { blanc: "bg-blanc", ivoire: "bg-ivoire", champagne: "bg-champagne", nuit: "sombre bg-nuit text-ivoire", noir: "sombre bg-noir text-ivoire" };
+function Shell({ c, children, className = "", flush }: { c: C; children: ReactNode; className?: string; flush?: boolean }) {
+  const perso = c.theme === "perso";
+  const pad = (v: unknown) => (typeof v === "number" ? `${v}px` : flush ? "0px" : "clamp(4.5rem, 9vw, 8.5rem)");
+  return <section className={`${perso ? "" : THEME[c.theme] ?? THEME.blanc} ${className}`} style={{ paddingTop: pad(c.padTop), paddingBottom: pad(c.padBottom), ...(perso ? { background: c.bg || undefined, color: c.fg || undefined } : {}) }}>{children}</section>;
+}
+function Go({ to, wa, className, children }: { to: string; wa: string; className: string; children: ReactNode }) {
+  if (!to || (to === "whatsapp" && !wa)) return null;
+  const href = to === "whatsapp" ? `https://wa.me/${wa}` : to;
+  return href.startsWith("/") ? <Link href={href} className={className}>{children}</Link> : <a href={href} target="_blank" rel="noopener noreferrer" className={className}>{children}</a>;
+}
+const Paras = ({ text, className = "" }: { text: string; className?: string }) => <>{text.split(/\n{2,}/).filter(Boolean).map((p, i) => <p key={i} className={`whitespace-pre-line ${className}`}>{p}</p>)}</>;
+function Head({ c, wa }: { c: C; wa: string }) {
+  if (!c.title && !c.text) return null;
+  return (
+    <div className="mb-10 flex flex-wrap items-end justify-between gap-x-10 gap-y-5 md:mb-14">
+      <div className="max-w-2xl">{c.title && <h2 className="t2">{c.title}</h2>}{c.text && <p className="mt-4 max-w-xl opacity-80">{c.text}</p>}</div>
+      {c.button && <Go to={c.link} wa={wa} className="lien mb-1">{c.button}</Go>}
+    </div>
+  );
+}
+const Row = ({ items, c, wa }: { items: Card[]; c: C; wa: string }) => (
+  <Shell c={c}><div className="wrap"><Head c={c} wa={wa} /></div>
+    <ul className="rail wrap !gap-x-5 md:!grid md:grid-cols-4 md:gap-x-6 md:gap-y-14 md:overflow-visible">{items.map((p) => <li key={p.id} className="w-[64vw] xs:w-[44vw] md:w-auto"><ProductCard p={p} sizes="(min-width: 768px) 22vw, 60vw" /></li>)}</ul>
+  </Shell>
+);
+
+function Hero({ c, items, wa }: { c: C; items: Card[]; wa: string }) {
+  const text = (
+    <>
+      <h1 className="t1 [animation:entree_.9s_var(--ease-luxe)_both]">{c.title}</h1>
+      {c.text && <p className="mt-7 max-w-md text-lg opacity-85">{c.text}</p>}
+      <div className="mt-10 flex flex-wrap items-center gap-x-8 gap-y-4">{c.button && <Go to={c.link} wa={wa} className="btn btn-noir">{c.button}</Go>}{c.button2 && <Go to={c.link2} wa={wa} className="lien">{c.button2}</Go>}</div>
+    </>
+  );
+  const h = `min(${c.height ?? 85}svh, 60rem)`;
+  if (c.image) return (
+    <Shell c={{ ...c, theme: "noir" }} flush className="relative isolate grid items-end">
+      <Img id={c.image} alt="" sizes="100vw" priority className="absolute inset-0 -z-10 h-full w-full object-cover" /><div className="absolute inset-0 -z-10 bg-linear-to-t from-noir/85 via-noir/30 to-noir/10" />
+      <div className="wrap grid content-end pb-16 pt-40" style={{ minHeight: h }}>{text}</div>
+    </Shell>
+  );
+  const [a, b, d] = items;
+  const Piece = ({ p, className, sizes, ratio, first }: { p: Card; className: string; sizes: string; ratio: string; first?: boolean }) => (
+    <Link href={`/produit/${p.slug}`} className={`carte group block ${className}`}>
+      <div className={`photo ${first ? "cadre" : "cadre-s"} ${ratio}`}><Img id={p.image_id} alt={p.name} sizes={sizes} priority className="zoom" /></div>
+      <p className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5"><span className="nom group-hover:text-or-fonce">{p.name}</span><Price price={p.price} className="text-sm" /></p>
+    </Link>
+  );
+  return (
+    <Shell c={c} flush>
+      <div className="wrap grid items-center gap-12 py-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-16 lg:py-14" style={{ minHeight: `min(calc(${c.height ?? 85}svh - 4.75rem), 56rem)` }}>
+        <div className="max-w-2xl">{text}</div>
+        {a && <div className={`grid items-end gap-4 sm:gap-6 ${b ? "grid-cols-[1.7fr_1fr]" : ""}`}>
+          <Piece p={a} first className={d ? "row-span-2" : ""} sizes="(min-width: 1024px) 32vw, 60vw" ratio={d ? "aspect-[4/5.4]" : "aspect-[4/5]"} />
+          {b && <Piece p={b} className="" sizes="(min-width: 1024px) 19vw, 36vw" ratio="aspect-[4/4.6]" />}{d && <Piece p={d} className="" sizes="(min-width: 1024px) 19vw, 36vw" ratio="aspect-[4/4.6]" />}
+        </div>}
+      </div>
+    </Shell>
+  );
+}
+function Univers({ c, cats, wa }: { c: C; cats: Category[]; wa: string }) {
+  // La première tuile, plus grande, porte l'univers principal ; les autres suivent en grille.
+  return (
+    <Shell c={c}><div className="wrap"><Head c={c} wa={wa} />
+      <ul className="grid auto-rows-[minmax(13rem,20vw)] grid-cols-2 gap-4 md:grid-cols-4 md:gap-6">
+        {cats.map((k, i) => (
+          <li key={k.id} className={i === 0 ? "col-span-2 row-span-2" : cats.length % 4 === 2 && i === 1 ? "col-span-2" : ""}>
+            <Link href={`/collections/${k.slug}`} className={`carte group relative isolate block h-full overflow-hidden bg-noir text-ivoire ${i === 0 ? "cadre" : "cadre-s"}`}>
+              <Img id={k.image_id} alt="" sizes={i === 0 ? "(min-width: 768px) 48vw, 100vw" : "(min-width: 768px) 24vw, 48vw"} className="zoom absolute inset-0 -z-10 h-full w-full object-cover" />
+              <span className="absolute inset-0 -z-10 bg-linear-to-t from-noir/85 via-noir/20 to-transparent" />
+              <span className={`absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 ${i === 0 ? "p-7 md:p-10" : "p-4 md:p-6"}`}><span className={i === 0 ? "t2" : "t3"}>{k.name}</span><Icon name="chevron" className="mb-1.5 size-5 flex-none transition-transform duration-500 group-hover:translate-x-1" /></span>
+            </Link>
+          </li>
+        ))}
+      </ul></div>
+    </Shell>
+  );
+}
+function Editorial({ c, item, wa, brand }: { c: C; item?: Card; wa: string; brand?: boolean }) {
+  const pic = c.image ?? item?.image_id;
+  const right = brand || c.side === "droite";
+  return (
+    <Shell c={c}><div className={`wrap grid items-center gap-10 lg:gap-20 ${pic ? (right ? "lg:grid-cols-[1.1fr_1fr]" : "lg:grid-cols-[1fr_1.1fr]") : ""}`}>
+      {pic && <div className={`photo cadre vis aspect-[4/4.6] ${right ? "lg:order-2" : ""}`}><Img id={pic} alt={c.image ? c.title : item!.name} sizes="(min-width: 1024px) 45vw, 100vw" /></div>}
+      <div className="max-w-xl"><h2 className="t2">{c.title}</h2><div className="mt-6 space-y-4 text-lg opacity-85"><Paras text={c.text ?? ""} /></div>{c.button && <Go to={c.link} wa={wa} className="btn btn-noir mt-10">{c.button}</Go>}</div>
+    </div></Shell>
+  );
+}
+
+export async function RenderSection({ s, preview }: { s: Section; preview?: boolean }) {
+  const c = s.content as C, wa = (await getSettings()).contact.whatsapp;
+  const none = (why: string) => (preview ? <div className="border-y border-dashed border-or bg-ivoire px-6 py-8 text-center text-sm">« {s.name} » n&apos;apparaît pas sur le site : {why}</div> : null);
+  switch (s.type) {
+    case "hero": return <Hero c={c} wa={wa} items={c.products?.length && !c.image ? await pickProducts({ ids: c.products.slice(0, 3) }) : []} />;
+    case "carousel": return c.slides?.length ? <Shell c={c} flush><Carousel slides={c.slides} height={c.height ?? 75} wa={wa} /></Shell> : none("ajoutez au moins une vue.");
+    case "products": case "new": case "bestsellers": case "promotions": case "featured": {
+      let items = await pickProducts(c.products?.length ? { ids: c.products } : s.type === "products" ? { category: c.category, limit: c.limit, onlyAvailable: c.onlyAvailable } : { mode: s.type === "new" ? "new" : s.type === "bestsellers" ? "best" : s.type === "promotions" ? "promo" : "default", limit: c.limit, onlyAvailable: s.type === "featured" });
+      if (s.type === "products" && c.products?.length && c.onlyAvailable) items = items.filter((p) => p.available);
+      return items.length ? <Row items={items} c={c} wa={wa} /> : none(s.type === "bestsellers" ? "aucune vente enregistrée pour l'instant." : "aucun produit ne correspond.");
+    }
+    case "categories": { const all = await getCategories(), flat = all.flatMap((k) => [k, ...k.children]); const cats = c.categories?.length ? (c.categories as number[]).map((id) => flat.find((k) => k.id === id)).filter((k) => !!k) : all; return cats.length ? <Univers c={c} cats={cats as Category[]} wa={wa} /> : none("aucune catégorie active ne contient de produit."); }
+    case "brand": case "editorial": return <Editorial c={c} wa={wa} brand={s.type === "brand"} item={!c.image && c.products?.length ? (await pickProducts({ ids: c.products.slice(0, 1) }))[0] : undefined} />;
+    case "gallery": return c.images?.length ? <Shell c={c}><div className="wrap"><Head c={c} wa={wa} /><ul className="columns-2 gap-4 md:columns-3 md:gap-6">{c.images.map((m: C, i: number) => <li key={i} className="mb-4 break-inside-avoid md:mb-6"><figure><div className={`photo ${i % 3 ? "cadre-s" : "cadre"}`} style={{ aspectRatio: i % 2 ? "1" : "4/5" }}>{m.link ? <Go to={m.link} wa={wa} className="block h-full"><Img id={m.image} alt={m.caption} sizes="(min-width:768px) 30vw, 48vw" /></Go> : <Img id={m.image} alt={m.caption} sizes="(min-width:768px) 30vw, 48vw" />}</div>{m.caption && <figcaption className="mt-2 text-sm opacity-75">{m.caption}</figcaption>}</figure></li>)}</ul></div></Shell> : none("ajoutez des images.");
+    case "testimonials": { const items = (c.items ?? []).filter((t: C) => t.quote); return items.length ? <Shell c={c}><div className="wrap"><Head c={c} wa={wa} /><ul className="grid gap-x-12 gap-y-12 md:grid-cols-3">{items.map((t: C, i: number) => <li key={i}><figure><blockquote className="font-(family-name:--font-italic) text-xl italic leading-relaxed">« {t.quote} »</blockquote>{t.author && <figcaption className="mt-4 text-sm opacity-75">{t.author}</figcaption>}</figure></li>)}</ul></div></Shell> : none("ajoutez de vrais avis de clients."); }
+    case "newsletter": return <Shell c={c}><div className="wrap grid items-end gap-10 lg:grid-cols-2 lg:gap-20"><div><h2 className="t2">{c.title}</h2>{c.text && <p className="mt-4 max-w-md opacity-80">{c.text}</p>}</div><Newsletter label={c.button || "S'inscrire"} /></div></Shell>;
+    case "banners": return c.items?.length ? <Shell c={c}><ul className={`wrap grid gap-4 md:gap-6 ${["", "", "md:grid-cols-2", "md:grid-cols-3"][c.items.length]}`}>{c.items.map((b: C, i: number) => <li key={i}><Go to={b.link || "/collections"} wa={wa} className="carte group relative isolate block aspect-[16/11] overflow-hidden bg-noir text-ivoire cadre-s"><Img id={b.image} alt="" sizes="(min-width:768px) 48vw, 100vw" className="zoom absolute inset-0 -z-10 h-full w-full object-cover" /><span className="absolute inset-0 -z-10 bg-linear-to-t from-noir/80 to-transparent" /><span className="t3 absolute bottom-0 p-6 md:p-8">{b.title}</span></Go></li>)}</ul></Shell> : none("ajoutez une bannière.");
+    case "reassurance": return c.items?.length ? <Shell c={{ padTop: 0, padBottom: 0, ...Object.fromEntries(Object.entries(c).filter(([, v]) => v !== null)) }} flush className="border-y border-current/12"><ul className="wrap grid divide-y divide-current/12 md:grid-flow-col md:auto-cols-fr md:divide-x md:divide-y-0">{c.items.map((x: C, i: number) => <li key={i} className="py-6 md:px-8 md:py-9 md:first:pl-0"><h2 className="font-medium">{x.title}</h2>{x.text && <p className="text-[.9375rem] opacity-75">{x.text}</p>}</li>)}</ul></Shell> : none("ajoutez un engagement.");
+    default: return null;
+  }
+}

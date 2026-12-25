@@ -1,0 +1,36 @@
+import Link from "next/link";
+import type { Category } from "@/lib/shop";
+import type { SiteSettings } from "@/lib/settings";
+import { SocialIcon } from "@/components/ui";
+import { Live } from "./analytics";
+
+const H = ({ children }: { children: React.ReactNode }) => <h2 className="font-(family-name:--font-italic) text-lg italic text-or-clair">{children}</h2>;
+const A = ({ href, children }: { href: string; children: React.ReactNode }) => <li><Link href={href} className="inline-block py-1.5 text-ivoire/85 hover:text-or-clair">{children}</Link></li>;
+export function Footer({ s, cats }: { s: SiteSettings; cats: Category[] }) {
+  const { brand, contact } = s;
+  return (
+    <footer className="no-print sombre bg-noir text-ivoire">
+      <div className="wrap grid gap-14 py-16 lg:grid-cols-[1.15fr_2fr] lg:gap-24 lg:py-24">
+        <div>
+          <img src={brand.logo ? `/media/${brand.logo}/320` : "/brand/logo.png"} alt={brand.name} width={279} height={311} loading="lazy" className="h-44 w-auto object-contain" />
+          {brand.about && <p className="mt-8 max-w-sm text-ivoire/85">{brand.about}</p>}
+          {s.socials.length > 0 && <ul className="mt-8 flex flex-wrap gap-3">{s.socials.map((x) => <li key={x.id}><a href={x.url} target="_blank" rel="noopener noreferrer" aria-label={x.name} title={x.name} className="grid size-12 place-items-center rounded-md rounded-tl-2xl rounded-br-2xl border border-or/60 text-or-clair transition-colors hover:bg-or-clair hover:text-noir"><SocialIcon name={x.icon} /></a></li>)}</ul>}
+          {s.visitors.publicDisplay && <div className="mt-8 text-ivoire/85"><Live /></div>}
+        </div>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-3">
+          <nav aria-label="Collections"><H>Collections</H><ul className="mt-4">{cats.map((c) => <A key={c.id} href={`/collections/${c.slug}`}>{c.name}</A>)}<A href="/promotions">Promotions</A></ul></nav>
+          <nav aria-label="Informations"><H>Votre commande</H><ul className="mt-4">{Object.entries(s.pages).map(([k, p]) => <A key={k} href={`/infos/${k}`}>{p.title}</A>)}<A href="/panier">Votre panier</A></ul></nav>
+          <div className="col-span-2 md:col-span-1"><H>Nous joindre</H>
+            <address className="mt-4 not-italic">
+              {contact.phone && <a className="block py-1.5 text-ivoire/85 hover:text-or-clair" href={`tel:${contact.phone.replace(/[^+\d]/g, "")}`}>{contact.phone}</a>}
+              {contact.whatsapp && <a className="block py-1.5 text-ivoire/85 hover:text-or-clair" href={`https://wa.me/${contact.whatsapp}`} target="_blank" rel="noopener noreferrer">Écrire sur WhatsApp</a>}
+              {contact.email && <a className="block break-all py-1.5 text-ivoire/85 hover:text-or-clair" href={`mailto:${contact.email}`}>{contact.email}</a>}
+              {contact.address && <p className="py-1.5 text-ivoire/85">{contact.address}</p>}
+            </address>
+          </div>
+        </div>
+      </div>
+      <div className="wrap flex flex-wrap items-baseline justify-between gap-3 border-t border-ivoire/15 py-7 text-sm text-ivoire/75"><p>© {new Date().getFullYear()} {brand.name}. Tous droits réservés.</p><p>{brand.slogan}</p></div>
+    </footer>
+  );
+}

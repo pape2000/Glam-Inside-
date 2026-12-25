@@ -1,0 +1,2 @@
+import Link from "next/link";
+export default function NotFound() { return <main className="wrap grid min-h-dvh place-content-center py-24 text-center"><img src="/brand/mark.png" alt="" width={259} height={182} className="mx-auto h-20 w-auto" /><h1 className="t2 mt-10">Cette page n&apos;existe pas</h1><p className="mt-4 text-pierre">L&apos;article a peut-être quitté la boutique.</p><Link href="/collections" className="btn btn-noir mx-auto mt-10">Voir les collections</Link></main>; }
