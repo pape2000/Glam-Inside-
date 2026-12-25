@@ -1,0 +1,52 @@
+"use server";
+import { act, bool, int, str, type Result } from "@/lib/action";
+import { logActivity } from "@/lib/auth";
+import { ShopError } from "@/lib/cart";
+import { sql } from "@/lib/db";
+import { changeStatus, confirmPayment } from "@/lib/orders";
+import { DELIVERY_STATUS, NEXT_STATUS, ORDER_STATUS, type DeliveryStatus, type OrderStatus } from "@/lib/order-status";
+
+export const setStatus = async (id: number, to: OrderStatus): Promise<Result> => act(async (a) => {
+  if (!Object.hasOwn(ORDER_STATUS, to)) throw new ShopError("Statut inconnu.");
+  await changeStatus(Number(id), to, a.name); await logActivity(a, "statut", "commande", id, ORDER_STATUS[to]);
+  return `Commande n° ${id} : ${ORDER_STATUS[to].toLowerCase()}.`;
+});
+export const receivePayment = async (id: number): Promise<Result> => act(async (a) => {
+  const [o] = await sql`select total, payment_method, status from orders where id = ${Number(id)}`;
+  if (!o) throw new ShopError("Commande introuvable.");
+  if (o.status === "cancelled") throw new ShopError("Cette commande est annulée.");
+  await confirmPayment({ orderId: Number(id), provider: o.payment_method, amount: o.total, ref: null, by: a.name });
+  await logActivity(a, "paiement reçu", "commande", id); return "Paiement enregistré.";
+});
+export const saveDelivery = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
+  const id = int(f, "id", "Commande", { required: true })!, to = str(f, "status") as DeliveryStatus;
+  if (!Object.hasOwn(DELIVERY_STATUS, to)) throw new ShopError("Statut inconnu.");
+  const [d] = await sql`select d.status, o.status ostatus from deliveries d join orders o on o.id = d.order_id where order_id = ${id}`;
+  if (!d) throw new ShopError("Livraison introuvable.");
+  if (["cancelled", "refunded"].includes(d.ostatus)) throw new ShopError("Cette commande est close.");
+  if (d.status !== to && ["in_transit", "delivered"].includes(to) && d.ostatus === "pending") throw new ShopError("Confirmez la commande avant de l'expédier.");
+  await sql`update deliveries set ${sql({ courier_name: str(f, "courier_name", 100), courier_phone: str(f, "courier_phone", 30), note: str(f, "note", 500) })}, updated_at = now() where order_id = ${id}`;
+  if (d.status !== to) {
+    await sql`update deliveries set status = ${to} where order_id = ${id}`;
+    await sql`insert into order_events ${sql({ order_id: id, kind: "delivery", detail: `Livraison : ${DELIVERY_STATUS[to]}${str(f, "courier_name") ? ` (${str(f, "courier_name")})` : ""}`, actor: a.name })}`;
+    // Le statut de la commande suit celui de la livraison.
+    let cur = d.ostatus as OrderStatus;
+    if (to === "in_transit" && NEXT_STATUS[cur].includes("shipped")) await changeStatus(id, "shipped", a.name);
+    if (to === "delivered") { if (NEXT_STATUS[cur].includes("shipped")) { await changeStatus(id, "shipped", a.name); cur = "shipped"; } if (cur === "shipped") await changeStatus(id, "delivered", a.name); }
+  }
+  await logActivity(a, "livraison", "commande", id, DELIVERY_STATUS[to]); return "Livraison mise à jour.";
+});
+export const saveNote = async (_: Result, f: FormData): Promise<Result> => act(async () => { await sql`update orders set admin_note = ${str(f, "note", 1000)} where id = ${int(f, "id", "Commande", { required: true })}`; return "Note enregistrée."; });
+export const markContacted = async (id: string): Promise<Result> => act(async (a) => {
+  const r = await sql`update carts set recovery = 'contacted', contacted_at = now() where id = ${id} and contact_consent and status = 'active' returning id`;
+  if (!r.length) throw new ShopError("Ce client n'a pas donné son accord pour être recontacté.");
+  await logActivity(a, "relance", "panier", id); return "Relance notée.";
+});
+export const saveZone = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
+  const id = int(f, "id", "Zone"), v = { name: str(f, "name", 80), areas: str(f, "areas", 1500).split(/[,\n]/).map((s) => s.trim()).filter(Boolean).slice(0, 80), fee: int(f, "fee", "Frais", { required: true })!, free_from: int(f, "free_from", "Livraison offerte dès", { min: 1 }), delay: str(f, "delay", 80), active: bool(f, "active") };
+  if (!v.name) throw new ShopError("Donnez un nom à la zone.");
+  if (id) await sql`update delivery_zones set ${sql(v)} where id = ${id}`; else { const [{ n }] = await sql`select coalesce(max(position), 0) + 1 as n from delivery_zones`; await sql`insert into delivery_zones ${sql({ ...v, position: n })}`; }
+  await logActivity(a, id ? "modification" : "création", "zone", id ?? "", v.name); return "Zone enregistrée.";
+});
+export const deleteZone = async (id: number): Promise<Result> => act(async (a) => { await sql`delete from delivery_zones where id = ${Number(id)}`; await logActivity(a, "suppression", "zone", id); return "Zone supprimée."; });
+export const toggleZone = async (id: number): Promise<Result> => act(async () => { const [z] = await sql`update delivery_zones set active = not active where id = ${Number(id)} returning active`; return z?.active ? "Zone activée." : "Zone désactivée."; });

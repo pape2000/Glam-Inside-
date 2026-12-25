@@ -1,0 +1,84 @@
+"use server";
+import { act, bool, int, str, type Result } from "@/lib/action";
+import { changePassword, logActivity, logSecurity } from "@/lib/auth";
+import { ShopError } from "@/lib/cart";
+import { sql } from "@/lib/db";
+import { cleanContent, sectionType, STYLE_FIELDS, typo } from "@/lib/section-types";
+import { SOCIAL_ICONS } from "@/components/ui";
+
+const UUID = /^[0-9a-f-]{36}$/;
+export const addSection = async (type: string): Promise<Result> => act(async (a) => {
+  const t = sectionType(type); if (!t) throw new ShopError("Modèle inconnu.");
+  const content = { ...cleanContent([...t.fields, ...STYLE_FIELDS], t.defaults) };
+  const [s] = await sql`insert into sections (type, name, content, position) values (${t.type}, ${t.name}, ${sql.json(content as never)}, (select coalesce(max(position), -1) + 1 from sections)) returning id`;
+  await logActivity(a, "création", "section", s.id, t.name); return { ok: "Section ajoutée au brouillon.", id: s.id };
+});
+export const saveSection = async (id: string, name: string, raw: Record<string, unknown>): Promise<Result> => act(async (a) => {
+  const [s] = await sql`select type from sections where id = ${id}`, t = s && sectionType(s.type); if (!t) throw new ShopError("Section introuvable.");
+  await sql`update sections set name = ${String(name).trim().slice(0, 80) || t.name}, content = ${sql.json(cleanContent([...t.fields, ...STYLE_FIELDS], raw) as never)}, updated_at = now() where id = ${id}`;
+  await logActivity(a, "modification", "section", id, name); return "Brouillon enregistré.";
+});
+export const duplicateSection = async (id: string): Promise<Result> => act(async () => {
+  const [s] = await sql`select position from sections where id = ${id}`; if (!s) throw new ShopError("Section introuvable.");
+  await sql`update sections set position = position + 1 where position > ${s.position}`;
+  const [n] = await sql`insert into sections (type, name, content, enabled, position) select type, left(name || ' (copie)', 80), content, enabled, position + 1 from sections where id = ${id} returning id`; return { ok: "Section dupliquée.", id: n.id };
+});
+export const deleteSection = async (id: string): Promise<Result> => act(async (a) => { await sql`delete from sections where id = ${id}`; await logActivity(a, "suppression", "section", id); return "Section retirée du brouillon."; });
+export const toggleSection = async (id: string): Promise<Result> => act(async () => { const [s] = await sql`update sections set enabled = not enabled, updated_at = now() where id = ${id} returning enabled`; return s?.enabled ? "Section activée dans le brouillon." : "Section désactivée dans le brouillon."; });
+export const reorderSections = async (ids: string[]): Promise<Result> => act(async () => { await sql`update sections s set position = o.ord from unnest(${ids.filter((i) => UUID.test(i))}::uuid[]) with ordinality o(id, ord) where s.id = o.id`; return "Ordre enregistré dans le brouillon."; });
+export const publishSections = async (): Promise<Result> => act(async (a) => {
+  const rows = await sql`select id, type, name, content, enabled from sections order by position, id`;
+  await sql`insert into section_publications (snapshot, author) values (${sql.json(rows as never)}, ${a.name})`; await logActivity(a, "publication", "sections", "", `${rows.length} sections`); return "Page d'accueil publiée.";
+});
+export const restorePublication = async (id: number): Promise<Result> => act(async (a) => {
+  const [p] = await sql`select snapshot from section_publications where id = ${Number(id)}`; if (!p) throw new ShopError("Version introuvable.");
+  await sql.begin(async (tx) => { await tx`delete from sections`; for (const [position, s] of (p.snapshot as { id: string; type: string; name: string; content: object; enabled: boolean }[]).entries()) await tx`insert into sections (id, type, name, content, enabled, position) values (${s.id}, ${s.type}, ${s.name}, ${tx.json(s.content as never)}, ${s.enabled}, ${position})`; });
+  await logActivity(a, "restauration", "sections", id); return "Version reprise dans le brouillon. Publiez pour l'appliquer.";
+});
+
+const patch = (key: string, v: object) => sql`insert into settings (key, value) values (${key}, ${sql.json(v as never)}) on conflict (key) do update set value = settings.value || excluded.value, updated_at = now()`;
+export const savePage = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
+  const slug = str(f, "slug", 40), title = str(f, "title", 100), body = str(f, "body", 30000); if (!/^[a-z-]+$/.test(slug) || !title) throw new ShopError("Donnez un titre à la page.");
+  await patch("pages", { [slug]: { title: typo(title), body: typo(body.replace(/\r/g, "")) } }); await logActivity(a, "modification", "page", slug, title); return "Page enregistrée et publiée.";
+});
+export const saveBrand = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
+  const name = str(f, "name", 60), img = (k: string) => (UUID.test(str(f, k, 36)) ? str(f, k, 36) : null); if (!name) throw new ShopError("Indiquez le nom de la boutique.");
+  await patch("brand", { name: typo(name), slogan: typo(str(f, "slogan", 120)), announcement: typo(str(f, "announcement", 160)), about: typo(str(f, "about", 500)), logo: img("logo"), favicon: img("favicon") });
+  const wa = str(f, "whatsapp", 30).replace(/\D/g, ""), email = str(f, "email", 120); if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ShopError("Adresse e-mail invalide.");
+  await patch("contact", { phone: str(f, "phone", 30), whatsapp: wa.length === 9 ? `221${wa}` : wa, email, address: str(f, "address", 200) });
+  await logActivity(a, "modification", "identité"); return "Identité mise à jour sur tout le site.";
+});
+export const saveVisitors = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
+  const min = int(f, "min", "Valeur minimale", { required: true, max: 9999 })!, max = int(f, "max", "Valeur maximale", { required: true, max: 9999 })!; if (max < min) throw new ShopError("La valeur maximale doit dépasser la valeur minimale.");
+  await patch("visitors", { mode: str(f, "mode") === "simulation" ? "simulation" : "real", publicDisplay: bool(f, "publicDisplay"), min, max, interval: int(f, "interval", "Fréquence", { required: true, min: 5, max: 600 }) }); await logActivity(a, "modification", "compteur de visiteurs"); return "Compteur mis à jour.";
+});
+const https = (u: string) => { try { const x = new URL(u); if (x.protocol === "https:") return x.toString(); } catch {} throw new ShopError("L'adresse doit commencer par https://"); };
+export const saveSocial = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
+  const id = int(f, "id", "Réseau"), v = { name: str(f, "name", 40), icon: str(f, "icon", 20), url: https(str(f, "url", 300)), active: bool(f, "active") }; if (!v.name || !SOCIAL_ICONS.includes(v.icon)) throw new ShopError("Indiquez un nom et une icône.");
+  if (id) await sql`update social_links set ${sql(v)} where id = ${id}`; else await sql`insert into social_links (name, icon, url, active, position) values (${v.name}, ${v.icon}, ${v.url}, ${v.active}, (select coalesce(max(position), 0) + 1 from social_links))`; await logActivity(a, id ? "modification" : "création", "réseau", id ?? "", v.name); return "Réseau enregistré.";
+});
+export const toggleSocial = async (id: number): Promise<Result> => act(async () => { const [s] = await sql`update social_links set active = not active where id = ${Number(id)} returning active`; return s?.active ? "Réseau affiché dans le pied de page." : "Réseau masqué."; });
+export const deleteSocial = async (id: number): Promise<Result> => act(async () => { await sql`delete from social_links where id = ${Number(id)}`; return "Réseau supprimé."; });
+
+const FORMAT: Record<string, [RegExp, string]> = { meta: [/^\d{10,20}$/, "10 à 20 chiffres"], tiktok: [/^[A-Z0-9]{18,24}$/, "environ 20 lettres majuscules et chiffres"], snapchat: [/^[0-9a-f]{8}-[0-9a-f-]{27}$/i, "un identifiant du type 1a2b3c4d-…"], google: [/^(G|AW|GT)-[A-Z0-9]{6,14}$/, "un identifiant du type G-XXXXXXX ou AW-XXXXXXX"] };
+export const savePixel = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
+  const id = int(f, "id", "Pixel"), provider = str(f, "provider", 20), pixel_id = str(f, "pixel_id", 60), rule = FORMAT[provider]; if (!rule) throw new ShopError("Choisissez une plateforme."); if (!rule[0].test(pixel_id)) throw new ShopError(`Identifiant inattendu. Format : ${rule[1]}.`);
+  const events = ["view_product", "add_to_cart", "begin_checkout", "purchase"].filter((e) => bool(f, e)), v = { provider, pixel_id, events, active: bool(f, "active") };
+  if (id) await sql`update pixels set ${sql(v)}, last_check_at = null, last_check_ok = null, last_check_detail = null where id = ${id}`; else await sql`insert into pixels ${sql(v)}`; await logActivity(a, id ? "modification" : "création", "pixel", id ?? "", provider); return "Pixel enregistré.";
+});
+export const togglePixel = async (id: number): Promise<Result> => act(async () => { const [p] = await sql`update pixels set active = not active where id = ${Number(id)} returning active`; return p?.active ? "Pixel activé." : "Pixel désactivé."; });
+export const deletePixel = async (id: number): Promise<Result> => act(async () => { await sql`delete from pixels where id = ${Number(id)}`; return "Pixel supprimé."; });
+export const checkPixel = async (id: number): Promise<Result> => act(async () => {
+  const [p] = await sql`select provider, pixel_id from pixels where id = ${Number(id)}`; if (!p) throw new ShopError("Pixel introuvable.");
+  const e = encodeURIComponent(p.pixel_id), url = { meta: `https://connect.facebook.net/signals/config/${e}?v=2.9.0`, tiktok: `https://analytics.tiktok.com/i18n/pixel/config.js?sdkid=${e}`, google: `https://www.googletagmanager.com/gtag/js?id=${e}`, snapchat: `https://tr.snapchat.com/config/com/${e}.js` }[p.provider as "meta"];
+  const r = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(8000) }).catch(() => null), body = r?.ok ? await r.text() : "";
+  const ok = !!r?.ok && body.length > 200 && !/invalid pixel|not found/i.test(body.slice(0, 400)), detail = !r ? "La plateforme n'a pas répondu." : ok ? "La plateforme reconnaît cet identifiant." : `La plateforme ne reconnaît pas cet identifiant (réponse ${r.status}).`;
+  await sql`update pixels set last_check_at = now(), last_check_ok = ${ok}, last_check_detail = ${detail} where id = ${Number(id)}`; return ok ? { ok: detail } : { error: detail };
+});
+export const passwordAction = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
+  const n = String(f.get("next") ?? ""); if (n !== String(f.get("confirm") ?? "")) return { error: "Les deux nouveaux mots de passe sont différents." };
+  const e = await changePassword(a, String(f.get("current") ?? ""), n); return e ? { error: e } : { ok: "Mot de passe modifié. Vos autres appareils sont déconnectés." };
+});
+export const revokeSession = async (id: string): Promise<Result> => act(async (a) => { await sql`update admin_sessions set revoked_at = now() where id = ${id} and user_id = ${a.id} and revoked_at is null`; await logSecurity("session_revoked", true, a.email, "Session fermée à distance"); return "Session fermée."; });
+export const revokeAll = async (): Promise<Result> => act(async (a) => { const n = (await sql`update admin_sessions set revoked_at = now() where user_id = ${a.id} and revoked_at is null returning id`).length; await logSecurity("session_revoked", true, a.email, `Déconnexion de tous les appareils (${n})`); return "Tous les appareils sont déconnectés."; });
+export const deleteSubscriber = async (email: string): Promise<Result> => act(async () => { await sql`delete from newsletter_subscribers where email = ${email}`; return "Adresse supprimée."; });
