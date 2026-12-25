@@ -148,6 +148,8 @@ export async function RenderSection({ s, items: given, preview, cover }: { s: Se
     case "carousel": return c.slides?.length ? <Shell c={c} flush><Carousel slides={c.slides} height={c.height ?? 75} wa={wa} /></Shell> : none("ajoutez au moins une vue.");
     case "products": case "new": case "bestsellers": case "promotions": case "featured": {
       const items = given ?? (await sectionItems(s));
+      // Un classement d'un ou deux produits n'apprend rien au visiteur : il attend trois meilleures ventes.
+      if (s.type === "bestsellers" && !c.products?.length && items.length < 3) return none("il faut au moins trois produits déjà vendus.");
       return items.length ? <Row items={items} c={c} wa={wa} /> : none(s.type === "bestsellers" ? "aucune vente enregistrée pour l'instant." : "aucun produit ne correspond.");
     }
     case "categories": { const all = await getCategories(), flat = all.flatMap((k) => [k, ...k.children]); const cats = c.categories?.length ? (c.categories as number[]).map((id) => flat.find((k) => k.id === id)).filter((k) => !!k) : all; return cats.length ? <Univers c={c} cats={cats as Category[]} wa={wa} /> : none("aucune catégorie active ne contient de produit."); }
