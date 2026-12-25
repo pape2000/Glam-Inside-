@@ -5,9 +5,8 @@ import "./globals.css";
 
 const sans = localFont({ src: "./fonts/sans.woff2", variable: "--f-sans", weight: "300 700", display: "swap" });
 const display = localFont({ src: "./fonts/display.woff2", variable: "--f-display", weight: "400", display: "swap", adjustFontFallback: "Times New Roman" });
-const italic = localFont({ src: "./fonts/italic.woff2", variable: "--f-italic", weight: "400", style: "italic", display: "swap", preload: false });
 
-export const viewport: Viewport = { themeColor: "#12110f", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#0a0a0a", width: "device-width", initialScale: 1 };
 export async function generateMetadata(): Promise<Metadata> {
   const { brand } = await getSettings();
   const description = brand.about || "Parfums, lunettes, montres, sacs et bijoux.";
@@ -19,5 +18,5 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  return <html lang="fr" className={`${sans.variable} ${display.variable} ${italic.variable}`}><body>{children}</body></html>;
+  return <html lang="fr" className={`${sans.variable} ${display.variable}`}><body>{children}</body></html>;
 }

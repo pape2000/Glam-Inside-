@@ -38,7 +38,7 @@ export function Analytics({ pixels }: { pixels: Pixel[] }) {
   return (
     <section aria-label="Cookies publicitaires" className="no-print fixed inset-x-4 bottom-4 z-40 max-w-md cadre-s bg-noir p-6 text-ivoire shadow-2xl sm:left-6 sm:right-auto">
       <p className="text-sm">Acceptez-vous que nos partenaires publicitaires mesurent votre visite ? Le site fonctionne de la même façon si vous refusez.</p>
-      <div className="mt-4 flex gap-3"><button className="btn btn-or !min-h-11 !px-5 flex-1" onClick={() => answer("oui")}>Accepter</button><button className="btn btn-trait !min-h-11 !px-5 flex-1 hover:!bg-ivoire hover:!text-noir" onClick={() => answer("non")}>Refuser</button></div>
+      <div className="mt-4 flex gap-3"><button className="btn btn-noir !min-h-11 !px-5 flex-1" onClick={() => answer("oui")}>Accepter</button><button className="btn btn-trait !min-h-11 !px-5 flex-1 hover:!bg-ivoire hover:!text-noir" onClick={() => answer("non")}>Refuser</button></div>
     </section>
   );
 }

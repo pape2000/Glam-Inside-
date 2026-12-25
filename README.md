@@ -13,13 +13,22 @@ Tout est réservé à Glam Inside, sans partage avec un autre site.
 | --- | --- | --- |
 | Vercel (équipe 221 DIGITAL) | `glam-inside` | `prj_EFbDOkb0EQhg3uYtwwifRdQFjbVG` |
 | Base PostgreSQL 17 (Neon, Francfort) | `glam-inside-production` | `wild-firefly-39595078` |
-| Photographies (Vercel Blob privé) | `glam-inside-photos` | `store_PCCoiTcxtvLDl2GS` |
+| Photographies et vidéos (Vercel Blob privé) | `glam-inside-photos` | `store_PCCoiTcxtvLDl2GS` |
 
 À chaque déploiement, le build applique les migrations, importe le catalogue s'il est absent et copie les photos manquantes. L'opération est rejouable sans doublon. Les migrations refusent une base qui contient des tables étrangères.
 
-**Migrer vers Supabase plus tard :** créer un projet dédié, y restaurer la base (`pg_dump` puis `pg_restore`), remplacer `POSTGRES_URL` et `POSTGRES_URL_NON_POOLING`, puis redéployer. Le code n'a pas à changer.
+**Passer à Supabase.** Créer un projet vide réservé à Glam Inside, puis :
 
-**Compte propriétaire :** ouvrir `/admin/setup`, saisir `SETUP_TOKEN` (variable du projet Vercel) et choisir un mot de passe. La page se ferme ensuite. Mot de passe perdu : `POSTGRES_URL=… NEW_PASSWORD=… npm run admin:reset -- email@exemple.com`.
+```bash
+SOURCE_POSTGRES_URL=… TARGET_POSTGRES_URL=… BLOB_READ_WRITE_TOKEN=… SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… \
+  node scripts/migrate-to-supabase.mjs
+```
+
+Le script écrit une sauvegarde, refuse une cible non vide, copie les données et les fichiers, puis compare les empreintes. S'il annonce « complète et vérifiée », remplacer dans Vercel `POSTGRES_URL` et `POSTGRES_URL_NON_POOLING`, ajouter `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY`, puis redéployer. Dès que ces deux dernières existent, Supabase Storage est utilisé à la place de Vercel Blob. Retour arrière : remettre les anciennes valeurs et redéployer.
+
+**Code d'accès du gestionnaire.** Un seul code, conservé sous forme d'empreinte scrypt. Il se change dans Paramètres, Sécurité. Code perdu : `POSTGRES_URL=… npm run admin:code` en génère un nouveau et ferme toutes les sessions.
+
+**Couverture vidéo.** Une vidéo par appareil, réglée dans Produits, Couverture et vidéos. Les deux vidéos d'origine, dans `assets/couverture`, sont installées une seule fois par `scripts/seed-cover.mjs`.
 
 ## Organisation
 
@@ -36,7 +45,7 @@ Tout est réservé à Glam Inside, sans partage avec un autre site.
 ## Sécurité
 
 - RLS est actif sur toutes les tables, sans politique publique. Seul le serveur accède aux données.
-- Authentification propre à Glam Inside : mots de passe scrypt, jetons de session hachés, révocation immédiate, blocage après 8 échecs, journal.
+- Authentification propre à Glam Inside : code unique haché (scrypt), jetons de session hachés, cookie HttpOnly, Secure et SameSite, expiration après 7 jours ou 48 heures sans activité, révocation immédiate, blocage après 6 essais, journal.
 - Prix, remises, livraison et stock sont recalculés par le serveur, dans une transaction, au moment de la commande.
 - Une commande n'est « payée » qu'après une notification signée du prestataire ou un encaissement confirmé par le propriétaire.
 

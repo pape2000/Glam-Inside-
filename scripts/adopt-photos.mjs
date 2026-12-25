@@ -1,9 +1,9 @@
 // Copie dans le stockage de Glam Inside les photos encore hébergées par Ecwid. Rejouable ; un échec ne bloque pas le build.
 import postgres from "postgres";
 import sharp from "sharp";
-import { put } from "@vercel/blob";
-const url = process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL;
-if (!url || !(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID)) { console.log("[glam] Base ou stockage absent : copie des photos ignorée."); process.exit(0); }
+import { storage } from "./storage.mjs";
+const url = process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL, st = storage();
+if (!url || !st) { console.log("[glam] Base ou stockage absent : copie des photos ignorée."); process.exit(0); }
 const sql = postgres(url, { max: 4, prepare: false, ssl: /@?(localhost|127\.0\.0\.1)/.test(url) ? false : "require" });
 const todo = await sql`select id, source_url, alt from media where storage_key is null`, failed = []; let i = 0, ok = 0; const end = Date.now() + 10 * 60_000;
 await Promise.all(Array.from({ length: 8 }, async () => {
@@ -15,7 +15,7 @@ await Promise.all(Array.from({ length: 8 }, async () => {
       if (!r.ok || !/^image\//.test(r.headers.get("content-type") ?? "")) throw new Error(`réponse ${r.status}`);
       const { data, info } = await sharp(Buffer.from(await r.arrayBuffer()), { limitInputPixels: 60_000_000 }).rotate().resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true }).webp({ quality: 86 }).toBuffer({ resolveWithObject: true });
       const key = `original/${m.id}.webp`;
-      await put(key, data, { access: "private", contentType: "image/webp", allowOverwrite: true });
+      await st.put(key, data, "image/webp");
       await sql`update media set storage_key = ${key}, width = ${info.width}, height = ${info.height}, bytes = ${data.length}, mime = 'image/webp' where id = ${m.id} and storage_key is null`;
       ok++;
     } catch (e) { failed.push(`${m.alt} (${String(e.message ?? e).slice(0, 80)})`); }

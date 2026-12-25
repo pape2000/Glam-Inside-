@@ -5,7 +5,7 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, Res
 import { formatPrice } from "@/lib/pricing";
 import type { Point } from "@/lib/stats";
 
-const C = { noir: "#12110f", or: "#b8954a", nuit: "#33506f", trait: "#e2d9c8", pierre: "#6b645a" };
+const C = { noir: "#0a0a0a", or: "#b8954a", nuit: "#5a554c", trait: "#e6e2da", pierre: "#6b645a" };
 const PAL = ["#b8954a", "#33506f", "#5d1f2b", "#4d7f68", "#8a7aa0", "#c98f6b", "#7a7468", "#1c2430"];
 const n = (v: number) => new Intl.NumberFormat("fr-FR").format(v);
 const kilo = (v: number) => (v >= 1e6 ? `${n(Math.round(v / 1e5) / 10)} M` : v >= 1000 ? `${n(Math.round(v / 100) / 10)} k` : String(v));

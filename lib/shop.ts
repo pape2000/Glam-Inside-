@@ -86,7 +86,7 @@ export const listProducts = cached("list", async (f: Filters): Promise<{ items: 
   return { items: await withPromos(items.map((r) => ({ ...r }))), total: agg.total, kinds: agg.kinds, tags: agg.tags, maxPrice: agg.max_price };
 });
 
-export type PickOptions = { ids?: number[]; category?: number | null; mode?: "new" | "best" | "promo" | "default"; limit?: number; onlyAvailable?: boolean };
+export type PickOptions = { ids?: number[]; category?: number | null; mode?: "new" | "best" | "promo" | "default"; limit?: number; onlyAvailable?: boolean; exclude?: number[] };
 export const pickProducts = cached("pick", async (o: PickOptions): Promise<Card[]> => {
   if (!dbReady) return [];
   const limit = Math.min(o.limit ?? 8, 24);
@@ -96,11 +96,11 @@ export const pickProducts = cached("pick", async (o: PickOptions): Promise<Card[
   }
   if (o.mode === "promo") {
     const r = await withPromos((await sql<Card[]>`select ${cols()} from product_cards where ${visible()} and available`).map((c) => ({ ...c })));
-    return r.filter((c) => c.compare_at).sort((a, b) => b.compare_at! / b.price - a.compare_at! / a.price).slice(0, limit);
+    return r.filter((c) => c.compare_at && !o.exclude?.includes(c.id)).sort((a, b) => b.compare_at! / b.price - a.compare_at! / a.price).slice(0, limit);
   }
   const r = await sql<Card[]>`select ${cols()} from product_cards where ${visible()}
     ${o.category ? sql`and ${o.category} = any(category_ids)` : sql``} ${o.onlyAvailable || o.mode === "new" ? sql`and available` : sql``}
-    ${o.mode === "best" ? sql`and sales_count > 0` : sql``}
+    ${o.mode === "best" ? sql`and sales_count > 0` : sql``} ${o.exclude?.length ? sql`and not (id = any(${o.exclude}))` : sql``}
     order by ${o.mode === "best" ? sql`sales_count desc, id` : o.mode === "new" ? newest() : sql`featured desc, available desc, ${newest()}`} limit ${limit}`;
   return withPromos(r.map((c) => ({ ...c })));
 });

@@ -9,7 +9,7 @@ import { cartAction, openCart, useCart } from "./store";
 export function Qty({ value, max, onChange, disabled, label }: { value: number; max: number; onChange: (n: number) => void; disabled?: boolean; label: string }) {
   const b = "grid size-11 place-items-center disabled:opacity-30";
   return (
-    <div role="group" aria-label={`Quantité, ${label}`} className="inline-flex items-center rounded-md border border-[#c9bfae] bg-white">
+    <div role="group" aria-label={`Quantité, ${label}`} className="inline-flex items-center rounded-md border border-[#c8c3b9] bg-white">
       <button type="button" className={b} aria-label="Diminuer" disabled={disabled || value <= 1} onClick={() => onChange(value - 1)}><Icon name="minus" className="size-4" /></button>
       <span className="min-w-7 text-center tabular-nums" aria-live="polite">{value}</span>
       <button type="button" className={b} aria-label="Augmenter" disabled={disabled || value >= max} onClick={() => onChange(value + 1)}><Icon name="plus" className="size-4" /></button>

@@ -22,7 +22,7 @@ export function AddToCart({ product, variants }: { product: { id: number; name: 
         <fieldset aria-describedby="opt-err"><legend className="etiq">Option{v ? ` : ${v.name}` : ""}</legend>
           <div className="flex flex-wrap gap-2.5">
             {variants.map((x) => { const out = x.stock === 0; return (
-              <label key={x.id} className={`relative min-h-12 rounded-md border px-4 py-2.5 has-checked:border-noir has-checked:bg-noir has-checked:text-ivoire has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-or ${out ? "border-trait text-pierre line-through" : "border-[#c9bfae]"}`}>
+              <label key={x.id} className={`relative min-h-12 rounded-md border px-4 py-2.5 has-checked:border-noir has-checked:bg-noir has-checked:text-ivoire has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-or ${out ? "border-trait text-pierre line-through" : "border-[#c8c3b9]"}`}>
                 <input type="radio" name="option" className="absolute opacity-0" disabled={out} checked={vid === x.id} onChange={() => { setVid(x.id); setAsk(false); setN(1); }} />{x.name}{x.price !== null && x.price !== undefined && <span className="ml-2 text-sm opacity-80">{formatPrice(x.price)}</span>}
               </label>); })}
           </div>
@@ -45,7 +45,7 @@ export function Gallery({ images, name }: { images: { id: string; alt: string }[
         <img key={cur.id} src={src(cur.id, 1080)} srcSet={[640, 1080, 1600].map((w) => `${src(cur.id, w)} ${w}w`).join(", ")} sizes="(min-width: 1024px) 52vw, 100vw" alt={cur.alt || name} width={1080} height={1080} fetchPriority="high" />
         <span className="absolute right-5 top-5 grid size-11 place-items-center rounded-full bg-blanc"><Icon name="plus" /></span>
       </button>
-      {images.length > 1 && <ul className="rail mt-4 !gap-3">{images.map((m, k) => <li key={m.id}><button onClick={() => setI(k)} aria-label={`Photographie ${k + 1}`} aria-current={k === i} className="photo cadre-s block size-20 opacity-60 aria-[current=true]:opacity-100 aria-[current=true]:ring-1 aria-[current=true]:ring-noir sm:size-24"><img src={src(m.id, 320)} alt="" width={96} height={96} loading="lazy" /></button></li>)}</ul>}
+      {images.length > 1 && <ul className="mt-4 flex flex-wrap gap-3">{images.map((m, k) => <li key={m.id}><button onClick={() => setI(k)} aria-label={`Photographie ${k + 1}`} aria-current={k === i} className="photo cadre-s block size-20 opacity-60 aria-[current=true]:opacity-100 aria-[current=true]:ring-1 aria-[current=true]:ring-noir sm:size-24"><img src={src(m.id, 320)} alt="" width={96} height={96} loading="lazy" /></button></li>)}</ul>}
       <dialog ref={zoom} aria-label={`Photographie de ${name}`} className="fixed inset-0 h-dvh w-screen bg-blanc" onKeyDown={(e) => { if (images.length > 1 && e.key === "ArrowRight") move(1); if (images.length > 1 && e.key === "ArrowLeft") move(-1); }}>
         <div className="h-full w-full overflow-auto"><img src={src(cur.id, 1600)} loading="lazy" alt={cur.alt || name} className="m-auto h-full w-full object-contain" /></div>
         <button className="fixed right-4 top-4 grid size-12 place-items-center rounded-full bg-ivoire" onClick={() => zoom.current?.close()} aria-label="Fermer"><Icon name="close" className="size-6" /></button>

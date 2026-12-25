@@ -7,11 +7,11 @@ export function Carousel({ slides, height, wa }: { slides: Slide[]; height: numb
   const go = (k: number) => { const n = (k + slides.length) % slides.length; rail.current?.children[n]?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" }); };
   return (
     <div className="relative" role="region" aria-roledescription="carrousel" aria-label="À la une">
-      <ul ref={rail} className="rail !gap-0" onScroll={(e) => setI(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
+      <ul ref={rail} className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]" onScroll={(e) => setI(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
         {slides.map((s, k) => { const href = s.link === "whatsapp" ? `https://wa.me/${wa}` : s.link; const H = k ? "h2" : "h1"; return (
-          <li key={k} aria-label={`${k + 1} sur ${slides.length}`} className="relative isolate grid w-full items-end bg-noir text-ivoire" style={{ minHeight: `min(${height}svh, 60rem)` }}>
+          <li key={k} aria-label={`${k + 1} sur ${slides.length}`} className="relative isolate grid w-full flex-none snap-start items-end bg-noir text-ivoire" style={{ minHeight: `min(${height}svh, 60rem)` }}>
             <Img id={s.image} alt="" sizes="100vw" priority={k === 0} className="absolute inset-0 -z-10 h-full w-full object-cover" /><div className="absolute inset-0 -z-10 bg-linear-to-t from-noir/85 via-noir/25 to-transparent" />
-            <div className="wrap pb-24 pt-32"><H className="t1 max-w-4xl">{s.title}</H>{s.text && <p className="mt-6 max-w-md text-lg text-ivoire/85">{s.text}</p>}{s.button && href && <a href={href} className="btn btn-or mt-9">{s.button}</a>}</div>
+            <div className="wrap pb-24 pt-32"><H className="t1 max-w-4xl">{s.title}</H>{s.text && <p className="mt-6 max-w-md text-lg text-ivoire/85">{s.text}</p>}{s.button && href && <a href={href} className="btn btn-noir mt-9">{s.button}</a>}</div>
           </li>); })}
       </ul>
       {slides.length > 1 && <div className="absolute inset-x-0 bottom-6"><div className="wrap flex items-center gap-3"><button className="grid size-12 place-items-center rounded-full border border-ivoire/50" onClick={() => go(i - 1)} aria-label="Vue précédente"><Icon name="left" /></button><button className="grid size-12 place-items-center rounded-full border border-ivoire/50" onClick={() => go(i + 1)} aria-label="Vue suivante"><Icon name="chevron" /></button><span className="ml-2 tabular-nums text-sm" aria-live="polite">{i + 1} / {slides.length}</span></div></div>}

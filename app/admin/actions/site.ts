@@ -1,6 +1,6 @@
 "use server";
 import { act, bool, int, str, type Result } from "@/lib/action";
-import { changePassword, logActivity, logSecurity } from "@/lib/auth";
+import { changeCode, logActivity, logSecurity } from "@/lib/auth";
 import { ShopError } from "@/lib/cart";
 import { sql } from "@/lib/db";
 import { cleanContent, sectionType, STYLE_FIELDS, typo } from "@/lib/section-types";
@@ -75,10 +75,10 @@ export const checkPixel = async (id: number): Promise<Result> => act(async () =>
   const ok = !!r?.ok && body.length > 200 && !/invalid pixel|not found/i.test(body.slice(0, 400)), detail = !r ? "La plateforme n'a pas répondu." : ok ? "La plateforme reconnaît cet identifiant." : `La plateforme ne reconnaît pas cet identifiant (réponse ${r.status}).`;
   await sql`update pixels set last_check_at = now(), last_check_ok = ${ok}, last_check_detail = ${detail} where id = ${Number(id)}`; return ok ? { ok: detail } : { error: detail };
 });
-export const passwordAction = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
-  const n = String(f.get("next") ?? ""); if (n !== String(f.get("confirm") ?? "")) return { error: "Les deux nouveaux mots de passe sont différents." };
-  const e = await changePassword(a, String(f.get("current") ?? ""), n); return e ? { error: e } : { ok: "Mot de passe modifié. Vos autres appareils sont déconnectés." };
+export const codeAction = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
+  const n = String(f.get("next") ?? ""); if (n !== String(f.get("confirm") ?? "")) return { error: "Les deux nouveaux codes sont différents." };
+  const e = await changeCode(a, String(f.get("current") ?? ""), n); return e ? { error: e } : { ok: "Code modifié. Vos autres appareils sont déconnectés." };
 });
-export const revokeSession = async (id: string): Promise<Result> => act(async (a) => { await sql`update admin_sessions set revoked_at = now() where id = ${id} and user_id = ${a.id} and revoked_at is null`; await logSecurity("session_revoked", true, a.email, "Session fermée à distance"); return "Session fermée."; });
-export const revokeAll = async (): Promise<Result> => act(async (a) => { const n = (await sql`update admin_sessions set revoked_at = now() where user_id = ${a.id} and revoked_at is null returning id`).length; await logSecurity("session_revoked", true, a.email, `Déconnexion de tous les appareils (${n})`); return "Tous les appareils sont déconnectés."; });
+export const revokeSession = async (id: string): Promise<Result> => act(async (a) => { await sql`update admin_sessions set revoked_at = now() where id = ${id} and user_id = ${a.id} and revoked_at is null`; await logSecurity("session_revoked", true, "", "Session fermée à distance"); return "Session fermée."; });
+export const revokeAll = async (): Promise<Result> => act(async (a) => { const n = (await sql`update admin_sessions set revoked_at = now() where user_id = ${a.id} and revoked_at is null returning id`).length; await logSecurity("session_revoked", true, "", `Déconnexion de tous les appareils (${n})`); return "Tous les appareils sont déconnectés."; });
 export const deleteSubscriber = async (email: string): Promise<Result> => act(async () => { await sql`delete from newsletter_subscribers where email = ${email}`; return "Adresse supprimée."; });

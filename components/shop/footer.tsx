@@ -4,7 +4,7 @@ import type { SiteSettings } from "@/lib/settings";
 import { SocialIcon } from "@/components/ui";
 import { Live } from "./analytics";
 
-const H = ({ children }: { children: React.ReactNode }) => <h2 className="font-(family-name:--font-italic) text-lg italic text-or-clair">{children}</h2>;
+const H = ({ children }: { children: React.ReactNode }) => <h2 className="nom text-or-clair">{children}</h2>;
 const A = ({ href, children }: { href: string; children: React.ReactNode }) => <li><Link href={href} className="inline-block py-1.5 text-ivoire/85 hover:text-or-clair">{children}</Link></li>;
 export function Footer({ s, cats }: { s: SiteSettings; cats: Category[] }) {
   const { brand, contact } = s;

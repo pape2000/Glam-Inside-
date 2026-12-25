@@ -23,12 +23,13 @@ export function Price({ price, compareAt, className = "" }: { price: number; com
     </span>
   );
 }
-const TONES: Record<string, string> = { champagne: "bg-champagne text-noir", noir: "bg-noir text-ivoire", ivoire: "bg-ivoire text-noir ring-1 ring-trait", nuit: "bg-nuit text-ivoire", bordeaux: "bg-bordeaux text-ivoire" };
+const TONES: Record<string, string> = { champagne: "bg-or-clair text-noir", noir: "bg-noir text-ivoire", ivoire: "bg-ivoire text-noir ring-1 ring-trait", nuit: "bg-noir text-ivoire", bordeaux: "bg-ivoire text-noir ring-1 ring-trait" };
 export const Badge = ({ tone, children }: { tone: string; children: ReactNode }) => <span className={`inline-block rounded-[.25rem] rounded-tl-lg rounded-br-lg px-2.5 py-1 text-xs font-medium ${TONES[tone] ?? TONES.champagne}`}>{children}</span>;
 
 const P: Record<string, ReactNode> = {
   search: <><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></>, bag: <><path d="M5 8.5h14l-.8 11.5H5.8z" /><path d="M8.8 8.5V7a3.2 3.2 0 0 1 6.4 0v1.5" /></>,
   menu: <path d="M3.5 8h17M3.5 16h17" />, close: <path d="m5 5 14 14M19 5 5 19" />, chevron: <path d="m9 5 7 7-7 7" />, down: <path d="m5 9 7 7 7-7" />, up: <path d="m5 15 7-7 7 7" />, left: <path d="m15 5-7 7 7 7" />,
+  play: <path d="M7.500 4.800v14.400L19 12z" fill="currentColor" />, pause: <path d="M8.500 5v14M15.500 5v14" strokeWidth="2.600" />, laptop: <><path d="M5 5.500h14v10H5z" /><path d="M2.500 19h19" /></>, mobile: <><rect x="7" y="3" width="10" height="18" rx="2.200" /><path d="M11 18h2" /></>, film: <><path d="M3.500 5.500h17v13h-17z" /><path d="M7.500 5.500v13M16.500 5.500v13M3.500 9.800h4M3.500 14.200h4M16.500 9.800h4M16.500 14.200h4" /></>,
   plus: <path d="M12 5v14M5 12h14" />, minus: <path d="M5 12h14" />, check: <path d="m4.5 12.5 5 5 10-11" />, trash: <path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10 10.5v5.5M14 10.5v5.5" />,
   edit: <path d="M4.5 19.5h4L19 9l-4-4L4.5 15.5zM12.5 7.500l4 4" />, copy: <><path d="M8.500 8.500h11v11h-11z" /><path d="M15.500 8.500v-4h-11v11h4" /></>, eye: <><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z" /><circle cx="12" cy="12" r="2.800" /></>,
   phone: <path d="M6 3.500h3.500l1.500 4-2 1.800a12 12 0 0 0 5.700 5.700l1.800-2 4 1.500V18a2.500 2.500 0 0 1-2.700 2.500C10.500 20 4 13.500 3.500 6.200A2.500 2.500 0 0 1 6 3.500z" />, mail: <path d="M3.500 6h17v12.500h-17zM3.500 7l8.500 6.500L20.500 7" />,

@@ -19,25 +19,25 @@ export async function seedContent(sql) {
     { name: "Instagram", icon: "instagram", url: "https://instagram.com/___glaminside", position: 0 },
     { name: "Facebook", icon: "facebook", url: "https://facebook.com/profile.php?id=100088774065531", position: 1 },
   ])}`;
-  await sql`insert into tags ${sql([["Nouveau", "champagne"], ["Bestseller", "noir"], ["Exclusivité", "nuit"], ["Édition limitée", "bordeaux"], ["Coup de cœur", "ivoire"]].map(([name, tone], position) => ({ name, tone, position, slug: name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace("œ", "oe").toLowerCase().replace(/\W+/g, "-") })))} on conflict do nothing`;
+  await sql`insert into tags ${sql([["Nouveau", "champagne"], ["Bestseller", "noir"], ["Exclusivité", "noir"], ["Édition limitée", "ivoire"], ["Coup de cœur", "ivoire"]].map(([name, tone], position) => ({ name, tone, position, slug: name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace("œ", "oe").toLowerCase().replace(/\W+/g, "-") })))} on conflict do nothing`;
   const byName = async (name) => (await sql`select id from products where name = ${name} order by id limit 1`)[0]?.id;
   const names = async (...n) => (await Promise.all(n.map(byName))).filter(Boolean);
   const cat = async (slug) => (await sql`select id from categories where slug = ${slug}`)[0]?.id ?? null;
   const S = [
-    ["hero", "Grande bannière", { eyebrow: "", title: "L'élégance vient de l'intérieur", text: "Parfums, lunettes, montres et bijoux, choisis pour celles et ceux qui recherchent l'exclusivité.", button: "Découvrir les parfums", link: "/collections/parfums", button2: "Toutes les collections", link2: "/collections", products: await names("Jean Paul Gaultier Divine", "EMBERLYN", "MATAMBA"), theme: "ivoire", height: 88 }],
-    ["reassurance", "Nos engagements", { items: [{ title: "Livraison en moins de 24 h", text: "Un appel, un livreur, votre commande." }, { title: "Paiement à la réception", text: "Vous réglez quand vous recevez." }, { title: "À votre écoute 7 j/7", text: "Par téléphone et sur WhatsApp." }], theme: "ivoire" }],
+    ["hero", "Grande bannière", { eyebrow: "", title: "L'élégance vient de l'intérieur", text: "Parfums, lunettes, montres et bijoux, choisis pour celles et ceux qui recherchent l'exclusivité.", button: "Découvrir les parfums", link: "/collections/parfums", button2: "Toutes les collections", link2: "/collections", products: await names("Jean Paul Gaultier Divine", "EMBERLYN", "MATAMBA"), theme: "noir", height: 88 }],
+    ["reassurance", "Nos engagements", { items: [{ title: "Livraison en moins de 24 h", text: "Un appel, un livreur, votre commande." }, { title: "Paiement à la réception", text: "Vous réglez quand vous recevez." }, { title: "À votre écoute 7 j/7", text: "Par téléphone et sur WhatsApp." }], theme: "blanc" }],
     ["categories", "Les univers", { title: "Les univers", text: "", categories: [], theme: "blanc" }],
-    ["products", "Parfums à l'honneur", { title: "Le sillage avant tout", text: "Les grandes maisons et nos compositions, du floral poudré au boisé profond.", category: await cat("parfums"), products: [], limit: 8, onlyAvailable: true, button: "Tous les parfums", link: "/collections/parfums", theme: "blanc" }],
-    ["editorial", "Montres Glam'Inside", { title: "L'Afrique au centre du cadran", text: "Nos montres signées Glam'Inside portent le continent en leur cœur. Un trait graphique, un bracelet milanais, une heure qui raconte d'où l'on vient.", button: "Voir les montres", link: "/collections/montres", image: null, products: await names("MATAMBA"), side: "gauche", theme: "nuit" }],
-    ["new", "Nouveautés", { title: "Dernières arrivées", text: "", limit: 8, button: "", link: "", theme: "blanc" }],
-    ["bestsellers", "Meilleures ventes", { title: "Les plus demandés", text: "", products: [], limit: 4, theme: "champagne" }],
+    ["products", "Parfums à l'honneur", { title: "Le sillage avant tout", text: "Les grandes maisons et nos compositions, du floral poudré au boisé profond.", category: await cat("parfums"), products: [], limit: 5, layout: "editoriale", onlyAvailable: true, button: "Tous les parfums", link: "/collections/parfums", theme: "blanc" }],
+    ["editorial", "Montres Glam'Inside", { title: "L'Afrique au centre du cadran", text: "Nos montres signées Glam'Inside portent le continent en leur cœur. Un trait graphique, un bracelet milanais, une heure qui raconte d'où l'on vient.", button: "Voir les montres", link: "/collections/montres", image: null, products: await names("MATAMBA"), side: "gauche", theme: "noir" }],
+    ["new", "Nouveautés", { title: "Dernières arrivées", text: "", limit: 4, button: "", link: "", theme: "blanc" }],
+    ["bestsellers", "Meilleures ventes", { title: "Les plus demandés", text: "", products: [], limit: 4, theme: "ivoire" }],
     ["products", "Bracelets", { title: "Au poignet", text: "Cuir tressé et lignes nettes. À porter seuls ou superposés.", category: await cat("bracelets"), products: [], limit: 4, onlyAvailable: true, button: "Tous les bracelets", link: "/collections/bracelets", theme: "blanc" }],
-    ["promotions", "Promotions", { title: "Prix doux", text: "Une sélection à prix réduit, dans la limite des stocks.", limit: 4, button: "Toutes les promotions", link: "/promotions", theme: "champagne" }],
+    ["promotions", "Promotions", { title: "Prix doux", text: "Une sélection à prix réduit, dans la limite des stocks.", limit: 4, button: "Toutes les promotions", link: "/promotions", theme: "ivoire" }],
     ["brand", "La maison", { title: "Glam'Inside, la maison", text: "Chez Glam'Inside, rencontrez l'élégance. Nous réunissons des parfums envoûtants, des lunettes au dessin net et des accessoires pensés pour durer. Chaque pièce est choisie avec soin, pour celles et ceux qui recherchent l'exclusivité.", image: null, products: await names("GLAM 100"), button: "Nous écrire sur WhatsApp", link: "whatsapp", theme: "ivoire" }],
     ["newsletter", "Newsletter", { title: "Les arrivages, avant tout le monde", text: "Un message de temps en temps. Rien d'autre.", button: "S'inscrire", theme: "noir" }],
   ];
-  const rows = S.map(([type, name, content], position) => ({ id: crypto.randomUUID(), type, name, content: typo(content), position, enabled: true }));
-  for (const r of rows) await sql`insert into sections (id, type, name, content, position) values (${r.id}, ${r.type}, ${r.name}, ${sql.json(r.content)}, ${r.position})`;
+  const rows = S.map(([type, name, content], position) => ({ id: crypto.randomUUID(), type, name, content: typo(content), position, enabled: name !== "Bracelets" }));
+  for (const r of rows) await sql`insert into sections (id, type, name, content, position, enabled) values (${r.id}, ${r.type}, ${r.name}, ${sql.json(r.content)}, ${r.position}, ${r.enabled})`;
   await sql`insert into section_publications (snapshot, author) values (${sql.json(rows)}, 'Installation')`;
   await sql`insert into settings (key, value) values ('seeded', 'true')`;
 }

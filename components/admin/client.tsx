@@ -20,7 +20,7 @@ export function Toasts() {
 }
 /* Navigation */
 export type Nav = { href: string; label: string; icon: string; badge?: number; children?: { href: string; label: string }[] };
-export function Sidebar({ nav, user, logout, shopUrl }: { nav: Nav[]; user: { name: string; email: string }; logout: () => Promise<void>; shopUrl: string }) {
+export function Sidebar({ nav, user, logout, shopUrl }: { nav: Nav[]; user: { name: string }; logout: () => Promise<void>; shopUrl: string }) {
   const path = usePathname(), dlg = useRef<HTMLDialogElement>(null);
   useEffect(() => dlg.current?.close(), [path]);
   const on = (h: string) => (h === "/admin" ? path === h : path.startsWith(h));
@@ -30,7 +30,7 @@ export function Sidebar({ nav, user, logout, shopUrl }: { nav: Nav[]; user: { na
       <nav aria-label="Gestionnaire" className="flex-1 overflow-y-auto px-4"><ul className="space-y-0.5">{nav.map((n) => (
         <li key={n.href}><Link href={n.href} aria-current={on(n.href) ? "page" : undefined} className="flex min-h-11 items-center gap-3.5 rounded-lg px-3.5 text-ivoire/80 hover:bg-ivoire/8 hover:text-ivoire aria-[current=page]:rounded-tl-2xl aria-[current=page]:rounded-br-2xl aria-[current=page]:bg-or-clair aria-[current=page]:font-medium aria-[current=page]:text-noir"><Icon name={n.icon} className="size-5 flex-none" /><span className="flex-1">{n.label}</span>{!!n.badge && <span className="rounded-md bg-current/15 px-1.5 text-sm tabular-nums">{n.badge}</span>}</Link>
           {n.children && on(n.href) && <ul className="my-1 ml-6 border-l border-ivoire/20 pl-3">{n.children.map((c) => <li key={c.href}><Link href={c.href} aria-current={path === c.href ? "page" : undefined} className="flex min-h-10 items-center rounded-md px-3 text-[.9375rem] text-ivoire/70 hover:text-ivoire aria-[current=page]:text-or-clair">{c.label}</Link></li>)}</ul>}</li>))}</ul></nav>
-      <div className="border-t border-ivoire/15 p-4"><a href={shopUrl} target="_blank" className="flex min-h-11 items-center gap-3 rounded-lg px-3.5 text-ivoire/80 hover:bg-ivoire/8 hover:text-ivoire"><Icon name="external" />Voir la boutique</a><form action={logout}><button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3.5 text-left text-ivoire/80 hover:bg-ivoire/8 hover:text-ivoire"><Icon name="out" /><span className="min-w-0"><span className="block leading-tight">Se déconnecter</span><span className="block truncate text-[.8125rem] text-ivoire/60">{user.email}</span></span></button></form></div>
+      <div className="border-t border-ivoire/15 p-4"><a href={shopUrl} target="_blank" className="flex min-h-11 items-center gap-3 rounded-lg px-3.5 text-ivoire/80 hover:bg-ivoire/8 hover:text-ivoire"><Icon name="external" />Voir la boutique</a><form action={logout}><button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3.5 text-left text-ivoire/80 hover:bg-ivoire/8 hover:text-ivoire"><Icon name="out" /><span className="min-w-0"><span className="block leading-tight">Se déconnecter</span><span className="block truncate text-[.8125rem] text-ivoire/60">{user.name}</span></span></button></form></div>
     </div>
   );
   return (
@@ -74,7 +74,7 @@ export const Toggle = ({ name, label, hint, defaultChecked }: { name: string; la
 /* Listes à cocher */
 export function Checks({ name, options, value }: { name: string; options: { id: number; label: string; sub?: boolean }[]; value: number[] }) {
   const [v, set] = useState(value);
-  return <><input type="hidden" name={name} value={JSON.stringify(v)} /><div className="max-h-72 overflow-y-auto rounded-lg border border-[#cfc5b3] p-2">{options.length ? options.map((o) => <label key={o.id} className={`flex min-h-10 items-center gap-3 rounded px-2 hover:bg-ivoire ${o.sub ? "ml-6" : ""}`}><input type="checkbox" className="size-4.5 accent-noir" checked={v.includes(o.id)} onChange={(e) => set(e.target.checked ? [...v, o.id] : v.filter((x) => x !== o.id))} />{o.label}</label>) : <p className="p-2 text-sm text-pierre">Aucun élément pour l&apos;instant.</p>}</div></>;
+  return <><input type="hidden" name={name} value={JSON.stringify(v)} /><div className="max-h-72 overflow-y-auto rounded-lg border border-[#cfcac0] p-2">{options.length ? options.map((o) => <label key={o.id} className={`flex min-h-10 items-center gap-3 rounded px-2 hover:bg-ivoire ${o.sub ? "ml-6" : ""}`}><input type="checkbox" className="size-4.5 accent-noir" checked={v.includes(o.id)} onChange={(e) => set(e.target.checked ? [...v, o.id] : v.filter((x) => x !== o.id))} />{o.label}</label>) : <p className="p-2 text-sm text-pierre">Aucun élément pour l&apos;instant.</p>}</div></>;
 }
 /* Ordre */
 export function Order({ ids, index, run }: { ids: (number | string)[]; index: number; run: (ids: never[]) => Promise<Result> }) {

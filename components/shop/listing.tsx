@@ -17,7 +17,7 @@ export async function Listing({ base, path, sp, chips }: { base: Filters; path: 
   const active = [f.min && ["min", `Dès ${formatPrice(f.min)}`], f.max && ["max", `Jusqu'à ${formatPrice(f.max)}`], f.available && ["dispo", "En stock"], cur.type && ["type", cur.type], f.tag && ["etiquette", r.tags.find((t) => t.slug === f.tag)?.name ?? f.tag]].filter(Boolean) as [string, string][];
   return (
     <div className="wrap pb-28">
-      {!!chips?.length && <nav aria-label="Sous-catégories" className="rail -mx-1 mb-8 px-1 pb-1">{chips.map((c) => <Link key={c.slug} href={`/collections/${c.slug}`} className="btn btn-trait !min-h-11 !px-5 !py-2">{c.name}</Link>)}</nav>}
+      {!!chips?.length && <nav aria-label="Sous-catégories" className="mb-8 flex flex-wrap gap-2.5">{chips.map((c) => <Link key={c.slug} href={`/collections/${c.slug}`} className="btn btn-trait !min-h-11 !px-5 !py-2">{c.name}</Link>)}</nav>}
       <div className="mb-10 flex flex-wrap items-start justify-between gap-4 border-y border-trait py-3">
         <details className="group w-full sm:w-auto sm:flex-1">
           <summary className="flex min-h-11 w-fit list-none items-center gap-2 font-medium [&::-webkit-details-marker]:hidden">Filtrer <Icon name="down" className="size-4 transition-transform group-open:rotate-180" /></summary>

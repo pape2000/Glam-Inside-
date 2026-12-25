@@ -23,13 +23,14 @@ try {
     await sql.begin(async (tx) => { await tx.unsafe(readFileSync(new URL(f, dir), "utf8")); await tx`insert into glam_migrations (name) values (${f})`; });
     console.log("[glam] migration", f);
   }
+  const schemaOnly = process.argv.includes("--schema-only"); // utilisé avant la reprise des données d'une autre base
   const [{ n }] = await sql`select count(*)::int as n from import_runs`;
-  if (!n) {
+  if (!n && !schemaOnly) {
     const c = JSON.parse(readFileSync(new URL("../data/catalogue.json", import.meta.url), "utf8"));
     const r = await importCatalogue(sql, c.items, { rows: c.rows, issues: c.issues, mode: "skip", source: "Export Ecwid du 25/12/2026" });
     console.log("[glam] catalogue :", r.created, "produits importés");
   }
-  await seedContent(sql);
+  if (!schemaOnly) await seedContent(sql);
   await sql`select pg_advisory_unlock(221000)`;
   console.log("[glam] base à jour");
 } finally { await sql.end(); }

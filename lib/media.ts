@@ -10,30 +10,30 @@ const REMOTE = /^https:\/\/d2j6dbq0eux0bg\.cloudfront\.net\/images\/83841896\/(p
 const MAX = 12 * 1024 * 1024, BUCKET = "glam-media";
 const supa = () => (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY ? { url: process.env.SUPABASE_URL.replace(/\/$/, ""), key: process.env.SUPABASE_SERVICE_ROLE_KEY } : null);
 const dir = () => process.env.MEDIA_DIR || null;
-// Trois stockages possibles, par priorité : Vercel Blob (production), Supabase Storage, dossier local (développement).
-const blob = () => !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
+// Trois stockages possibles, par priorité : Supabase Storage, Vercel Blob, dossier local (développement).
+const blob = () => !supa() && !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
 export const storageReady = () => !!(blob() || supa() || dir());
 const auth = (key: string) => ({ apikey: key, ...(key.startsWith("sb_") ? {} : { Authorization: `Bearer ${key}` }) });
 
-async function put(key: string, data: Buffer, mime: string) {
-  if (blob()) { await blobPut(key, data, { access: "private", contentType: mime, allowOverwrite: true, abortSignal: AbortSignal.timeout(20000) }); return; }
+export async function put(key: string, data: Buffer, mime: string) {
+  if (blob()) { await blobPut(key, data, { access: "private", contentType: mime, allowOverwrite: true, abortSignal: AbortSignal.timeout(50000) }); return; }
   const s = supa();
   if (s) {
-    const r = await fetch(`${s.url}/storage/v1/object/${BUCKET}/${key}`, { method: "POST", headers: { ...auth(s.key), "Content-Type": mime, "x-upsert": "true", "Cache-Control": "max-age=31536000" }, body: new Uint8Array(data), signal: AbortSignal.timeout(20000) });
+    const r = await fetch(`${s.url}/storage/v1/object/${BUCKET}/${key}`, { method: "POST", headers: { ...auth(s.key), "Content-Type": mime, "x-upsert": "true", "Cache-Control": "max-age=31536000" }, body: new Uint8Array(data), signal: AbortSignal.timeout(50000) });
     if (!r.ok) throw new Error(`Stockage : réponse ${r.status}`);
   } else if (dir()) { const f = path.join(/*turbopackIgnore: true*/ dir()!, key); await mkdir(path.dirname(f), { recursive: true }); await writeFile(f, data); }
   else throw new Error("Le stockage des images n'est pas configuré.");
 }
-async function get(key: string): Promise<Buffer | null> {
+export async function get(key: string): Promise<Buffer | null> {
   if (blob()) { const r = await blobGet(key, { access: "private" }); return r?.stream ? Buffer.from(await new Response(r.stream).arrayBuffer()) : null; }
   const s = supa();
   if (s) {
-    const r = await fetch(`${s.url}/storage/v1/object/${BUCKET}/${key}`, { headers: auth(s.key), cache: "no-store", signal: AbortSignal.timeout(15000) });
+    const r = await fetch(`${s.url}/storage/v1/object/${BUCKET}/${key}`, { headers: auth(s.key), cache: "no-store", signal: AbortSignal.timeout(30000) });
     return r.ok ? Buffer.from(await r.arrayBuffer()) : null;
   }
   return dir() ? readFile(path.join(/*turbopackIgnore: true*/ dir()!, key)).catch(() => null) : null;
 }
-async function drop(key: string) {
+export async function drop(key: string) {
   if (blob()) { await blobDel(key).catch(() => {}); return; }
   const s = supa();
   if (s) await fetch(`${s.url}/storage/v1/object/${BUCKET}/${key}`, { method: "DELETE", headers: auth(s.key) }).catch(() => {});
