@@ -1,6 +1,7 @@
 import "server-only";
 import { mkdir, readFile, writeFile, unlink } from "node:fs/promises";
 import path from "node:path";
+import { del as blobDel, get as blobGet, put as blobPut } from "@vercel/blob";
 import sharp from "sharp";
 import { sql } from "./db";
 
@@ -9,10 +10,13 @@ const REMOTE = /^https:\/\/d2j6dbq0eux0bg\.cloudfront\.net\/images\/83841896\/[\
 const MAX = 12 * 1024 * 1024, BUCKET = "glam-media";
 const supa = () => (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY ? { url: process.env.SUPABASE_URL.replace(/\/$/, ""), key: process.env.SUPABASE_SERVICE_ROLE_KEY } : null);
 const dir = () => process.env.MEDIA_DIR || null;
-export const storageReady = () => !!(supa() || dir());
+// Trois stockages possibles, par priorité : Vercel Blob (production), Supabase Storage, dossier local (développement).
+const blob = () => !!(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
+export const storageReady = () => !!(blob() || supa() || dir());
 const auth = (key: string) => ({ apikey: key, ...(key.startsWith("sb_") ? {} : { Authorization: `Bearer ${key}` }) });
 
 async function put(key: string, data: Buffer, mime: string) {
+  if (blob()) { await blobPut(key, data, { access: "private", contentType: mime, allowOverwrite: true, abortSignal: AbortSignal.timeout(20000) }); return; }
   const s = supa();
   if (s) {
     const r = await fetch(`${s.url}/storage/v1/object/${BUCKET}/${key}`, { method: "POST", headers: { ...auth(s.key), "Content-Type": mime, "x-upsert": "true", "Cache-Control": "max-age=31536000" }, body: new Uint8Array(data), signal: AbortSignal.timeout(20000) });
@@ -21,6 +25,7 @@ async function put(key: string, data: Buffer, mime: string) {
   else throw new Error("Le stockage des images n'est pas configuré.");
 }
 async function get(key: string): Promise<Buffer | null> {
+  if (blob()) { const r = await blobGet(key, { access: "private" }); return r?.stream ? Buffer.from(await new Response(r.stream).arrayBuffer()) : null; }
   const s = supa();
   if (s) {
     const r = await fetch(`${s.url}/storage/v1/object/${BUCKET}/${key}`, { headers: auth(s.key), cache: "no-store", signal: AbortSignal.timeout(15000) });
@@ -29,6 +34,7 @@ async function get(key: string): Promise<Buffer | null> {
   return dir() ? readFile(path.join(/*turbopackIgnore: true*/ dir()!, key)).catch(() => null) : null;
 }
 async function drop(key: string) {
+  if (blob()) { await blobDel(key).catch(() => {}); return; }
   const s = supa();
   if (s) await fetch(`${s.url}/storage/v1/object/${BUCKET}/${key}`, { method: "DELETE", headers: auth(s.key) }).catch(() => {});
   else if (dir()) await unlink(path.join(/*turbopackIgnore: true*/ dir()!, key)).catch(() => {});
@@ -59,8 +65,8 @@ async function fetchRemote(url: string): Promise<Buffer | null> {
 export async function adopt(id: string): Promise<Buffer | null> {
   const [m] = await sql`select storage_key, source_url from media where id = ${id}`;
   if (!m) return null;
-  if (m.storage_key) return get(m.storage_key);
-  const raw = await fetchRemote(m.source_url); if (!raw) return null;
+  if (m.storage_key) { const b = await get(m.storage_key); if (!b) throw new Error(`Fichier absent du stockage : ${m.storage_key}`); return b; }
+  const raw = await fetchRemote(m.source_url); if (!raw) throw new Error("Photo indisponible chez Ecwid");
   const { data, info } = await master(raw);
   if (storageReady()) {
     const key = `original/${id}.webp`;

@@ -1,1 +1,1 @@
-{ "$schema": "https://openapi.vercel.sh/vercel.json", "framework": "nextjs", "regions": ["cdg1"] }
+{ "$schema": "https://openapi.vercel.sh/vercel.json", "framework": "nextjs", "regions": ["fra1"] }

@@ -1,19 +1,25 @@
 # Glam Inside
 
-Boutique en ligne et gestionnaire de Glam'Inside. Next.js (App Router), TypeScript, Tailwind CSS, PostgreSQL et stockage Supabase, déploiement Vercel.
+Boutique en ligne et gestionnaire de Glam'Inside. Next.js (App Router), TypeScript, Tailwind CSS, PostgreSQL et stockage d'images dédiés, déploiement Vercel.
 
 - Boutique : `/`
 - Gestionnaire : `/admin/login`
 
-## Mise en service
+## Infrastructure de production
 
-1. **Base dédiée.** Créer un projet Supabase réservé à Glam Inside. Ne jamais utiliser la base d'un autre site : les migrations refusent d'ailleurs toute base qui contient déjà des tables étrangères.
-2. **Variables d'environnement** dans Vercel (liste commentée dans `.env.example`). L'intégration Supabase de Vercel fournit automatiquement `POSTGRES_URL`, `POSTGRES_URL_NON_POOLING`, `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY`. Ajouter `SETUP_TOKEN` (32 caractères ou plus).
-3. **Déployer.** Le build applique les migrations, importe les 454 produits et crée le contenu initial. L'opération est rejouable sans doublon.
-4. **Compte propriétaire.** Ouvrir `/admin/setup`, saisir `SETUP_TOKEN` et choisir un mot de passe. La page se ferme définitivement ensuite.
-5. **Avant la première commande.** Créer une zone dans Livraison. **Avant de résilier Ecwid**, lancer Produits › Importer › Rapatrier les photographies.
+Tout est réservé à Glam Inside, sans partage avec un autre site.
 
-Mot de passe perdu : `POSTGRES_URL=… NEW_PASSWORD=… npm run admin:reset -- email@exemple.com`.
+| Ressource | Nom | Identifiant |
+| --- | --- | --- |
+| Vercel (équipe 221 DIGITAL) | `glam-inside` | `prj_EFbDOkb0EQhg3uYtwwifRdQFjbVG` |
+| Base PostgreSQL 17 (Neon, Francfort) | `glam-inside-production` | `wild-firefly-39595078` |
+| Photographies (Vercel Blob privé) | `glam-inside-photos` | `store_PCCoiTcxtvLDl2GS` |
+
+À chaque déploiement, le build applique les migrations, importe le catalogue s'il est absent et copie les photos manquantes. L'opération est rejouable sans doublon. Les migrations refusent une base qui contient des tables étrangères.
+
+**Migrer vers Supabase plus tard :** créer un projet dédié, y restaurer la base (`pg_dump` puis `pg_restore`), remplacer `POSTGRES_URL` et `POSTGRES_URL_NON_POOLING`, puis redéployer. Le code n'a pas à changer.
+
+**Compte propriétaire :** ouvrir `/admin/setup`, saisir `SETUP_TOKEN` (variable du projet Vercel) et choisir un mot de passe. La page se ferme ensuite. Mot de passe perdu : `POSTGRES_URL=… NEW_PASSWORD=… npm run admin:reset -- email@exemple.com`.
 
 ## Organisation
 
@@ -23,13 +29,13 @@ Mot de passe perdu : `POSTGRES_URL=… NEW_PASSWORD=… npm run admin:reset -- e
 | `app/admin` | Gestionnaire et actions serveur |
 | `components` | Interface, boutique et gestionnaire |
 | `lib` | Règles métier : prix, commandes, authentification, médias |
-| `supabase/migrations` | Schéma, sécurité RLS, espace de stockage |
+| `supabase/migrations` | Schéma PostgreSQL et sécurité RLS |
 | `data`, `scripts` | Catalogue Ecwid normalisé, migrations, contenu initial |
 | `tests` | Tests unitaires et parcours complet |
 
 ## Sécurité
 
-- RLS est actif sur toutes les tables, sans politique publique : l'API Supabase anonyme ne lit rien. Seul le serveur accède aux données.
+- RLS est actif sur toutes les tables, sans politique publique. Seul le serveur accède aux données.
 - Authentification propre à Glam Inside : mots de passe scrypt, jetons de session hachés, révocation immédiate, blocage après 8 échecs, journal.
 - Prix, remises, livraison et stock sont recalculés par le serveur, dans une transaction, au moment de la commande.
 - Une commande n'est « payée » qu'après une notification signée du prestataire ou un encaissement confirmé par le propriétaire.
