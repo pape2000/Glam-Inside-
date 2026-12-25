@@ -3,7 +3,7 @@ import { act, bool, int, str, type Result } from "@/lib/action";
 import { logActivity } from "@/lib/auth";
 import { ShopError } from "@/lib/cart";
 import { sql } from "@/lib/db";
-import { changeStatus, confirmPayment } from "@/lib/orders";
+import { changeStatus, confirmPayment, setShipping } from "@/lib/orders";
 import { DELIVERY_STATUS, NEXT_STATUS, ORDER_STATUS, type DeliveryStatus, type OrderStatus } from "@/lib/order-status";
 
 export const setStatus = async (id: number, to: OrderStatus): Promise<Result> => act(async (a) => {
@@ -36,6 +36,10 @@ export const saveDelivery = async (_: Result, f: FormData): Promise<Result> => a
   }
   await logActivity(a, "livraison", "commande", id, DELIVERY_STATUS[to]); return "Livraison mise à jour.";
 });
+export const saveShipping = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
+  const id = int(f, "id", "Commande", { required: true })!, fee = int(f, "fee", "Frais de livraison", { required: true, max: 1e7 })!;
+  await setShipping(id, fee, a.name); await logActivity(a, "frais de livraison", "commande", id, String(fee)); return "Frais enregistrés. Le total est à jour.";
+});
 export const saveNote = async (_: Result, f: FormData): Promise<Result> => act(async () => { await sql`update orders set admin_note = ${str(f, "note", 1000)} where id = ${int(f, "id", "Commande", { required: true })}`; return "Note enregistrée."; });
 export const markContacted = async (id: string): Promise<Result> => act(async (a) => {
   const r = await sql`update carts set recovery = 'contacted', contacted_at = now() where id = ${id} and contact_consent and status = 'active' returning id`;
@@ -43,7 +47,7 @@ export const markContacted = async (id: string): Promise<Result> => act(async (a
   await logActivity(a, "relance", "panier", id); return "Relance notée.";
 });
 export const saveZone = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
-  const id = int(f, "id", "Zone"), v = { name: str(f, "name", 80), areas: str(f, "areas", 1500).split(/[,\n]/).map((s) => s.trim()).filter(Boolean).slice(0, 80), fee: int(f, "fee", "Frais", { required: true })!, free_from: int(f, "free_from", "Livraison offerte dès", { min: 1 }), delay: str(f, "delay", 80), active: bool(f, "active") };
+  const id = int(f, "id", "Zone"), v = { name: str(f, "name", 80), areas: str(f, "areas", 1500).split(/[,\n]/).map((s) => s.trim()).filter(Boolean).slice(0, 80), on_call: bool(f, "on_call"), fee: bool(f, "on_call") ? 0 : int(f, "fee", "Frais", { required: true })!, free_from: bool(f, "on_call") ? null : int(f, "free_from", "Livraison offerte dès", { min: 1 }), delay: str(f, "delay", 80), active: bool(f, "active") };
   if (!v.name) throw new ShopError("Donnez un nom à la zone.");
   if (id) await sql`update delivery_zones set ${sql(v)} where id = ${id}`; else { const [{ n }] = await sql`select coalesce(max(position), 0) + 1 as n from delivery_zones`; await sql`insert into delivery_zones ${sql({ ...v, position: n })}`; }
   await logActivity(a, id ? "modification" : "création", "zone", id ?? "", v.name); return "Zone enregistrée.";

@@ -10,7 +10,7 @@ await Promise.all(Array.from({ length: 8 }, async () => {
   while (i < todo.length && Date.now() < end) {
     const m = todo[i++];
     try {
-      if (!/^https:\/\/d2j6dbq0eux0bg\.cloudfront\.net\/images\/83841896\/[\w.-]+$/.test(m.source_url)) throw new Error("adresse non autorisée");
+      if (!/^https:\/\/d2j6dbq0eux0bg\.cloudfront\.net\/images\/83841896\/(products\/\d+\/)?[\w.-]+$/.test(m.source_url)) throw new Error("adresse non autorisée");
       const r = await fetch(m.source_url, { redirect: "error", signal: AbortSignal.timeout(20000) });
       if (!r.ok || !/^image\//.test(r.headers.get("content-type") ?? "")) throw new Error(`réponse ${r.status}`);
       const { data, info } = await sharp(Buffer.from(await r.arrayBuffer()), { limitInputPixels: 60_000_000 }).rotate().resize({ width: 2000, height: 2000, fit: "inside", withoutEnlargement: true }).webp({ quality: 86 }).toBuffer({ resolveWithObject: true });

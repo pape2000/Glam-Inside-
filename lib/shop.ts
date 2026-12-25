@@ -123,8 +123,8 @@ export const getProduct = cached("product", async (slug: string): Promise<Produc
 
 export const getZones = unstable_cache(async (): Promise<Zone[]> => {
   if (!dbReady) return [];
-  return (await sql`select id, name, areas, fee, free_from, delay from delivery_zones where active order by position, id`)
-    .map((z) => ({ id: z.id, name: z.name, areas: z.areas, fee: z.fee, freeFrom: z.free_from, delay: z.delay }));
+  return (await sql`select id, name, areas, fee, free_from, delay, on_call from delivery_zones where active order by position, id`)
+    .map((z) => ({ id: z.id, name: z.name, areas: z.areas, fee: z.fee, freeFrom: z.free_from, delay: z.delay, onCall: z.on_call }));
 }, ["zones"], { tags: ["catalog"], revalidate: 300 });
 
 export const getPublishedSections = unstable_cache(async () => {

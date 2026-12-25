@@ -42,6 +42,6 @@ export async function overview(r: Range) {
   return { cur, prev, live, statuses: statuses.map((s) => ({ status: s.status as string, n: s.n as number })), categories: cats.map((c) => ({ name: c.name as string, slug: c.slug as string | null, value: c.value as number })), top: top.map((t) => ({ id: t.id as number | null, name: t.name as string, qty: t.qty as number, value: t.value as number })), series: series.map((s) => ({ t: (s.t as Date).toISOString(), revenue: s.revenue, orders: s.orders, visitors: s.visitors })) as Point[], funnel: Object.fromEntries(funnel.map((f) => [f.type, f.n])) as Record<string, number> };
 }
 export async function setupState() {
-  const [r] = await sql`select (select count(*)::int from delivery_zones where active) zones, (select count(*)::int from media where storage_key is null) photos, (select count(*)::int from products where status in ('published','sold_out')) products`;
-  return r as unknown as { zones: number; photos: number; products: number };
+  const [r] = await sql`select (select count(*)::int from delivery_zones where active) zones, (select count(*)::int from delivery_zones where active and not on_call) priced, (select count(*)::int from media where storage_key is null) photos, (select count(*)::int from products where status in ('published','sold_out')) products`;
+  return r as unknown as { zones: number; priced: number; photos: number; products: number };
 }

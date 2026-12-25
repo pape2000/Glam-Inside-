@@ -24,7 +24,7 @@ export async function placeOrder(i: CheckoutInput): Promise<{ token: string; red
     if (short) throw new ShopError(short.max ? `${short.name} : il en reste ${short.max}. Ajustez votre panier.` : `${short.name} n'est plus disponible. Retirez cet article pour continuer.`);
     const [z] = await tx`select * from delivery_zones where id = ${i.zoneId} and active`;
     if (!z) throw new ShopError("Choisissez une zone de livraison valide.");
-    const zone: Zone = { id: z.id, name: z.name, areas: z.areas, fee: z.fee, freeFrom: z.free_from, delay: z.delay };
+    const zone: Zone = { id: z.id, name: z.name, areas: z.areas, fee: z.fee, freeFrom: z.free_from, delay: z.delay, onCall: z.on_call };
     let t = await priceCart(lines, c.promo_code, zone);
     const key = phoneKey(i.phone);
     if (t.promo) {
@@ -34,14 +34,14 @@ export async function placeOrder(i: CheckoutInput): Promise<{ token: string; red
       if (p.per_customer !== null && n >= p.per_customer) {
         if (t.promo.code) throw new ShopError("Vous avez déjà utilisé ce code le nombre de fois autorisé.");
         t = { ...t, discount: 0, promo: null, promotion: null };
-        t.shipping = zone.freeFrom !== null && t.subtotal >= zone.freeFrom ? 0 : zone.fee; t.total = t.subtotal + t.shipping;
+        t.shipping = zone.onCall ? 0 : zone.freeFrom !== null && t.subtotal >= zone.freeFrom ? 0 : zone.fee; t.total = t.subtotal + t.shipping;
       }
     }
     if (c.promo_code && t.codeError) throw new ShopError(t.codeError);
     if (t.total !== i.expectedTotal) throw new ShopError(`Le total a changé : il est maintenant de ${formatPrice(t.total)}. Vérifiez le récapitulatif, puis validez à nouveau.`);
     const [o] = await tx`insert into orders ${tx({
       cart_id: cart, customer_name: i.name, phone: i.phone, phone_key: key, address: i.address, city: i.city, district: i.district, instructions: i.instructions,
-      zone_id: zone.id, zone_name: zone.name, zone_delay: zone.delay, subtotal: t.subtotal, discount: t.discount, shipping: t.shipping!, total: t.total,
+      zone_id: zone.id, zone_name: zone.name, zone_delay: zone.delay, subtotal: t.subtotal, discount: t.discount, shipping: t.shipping!, shipping_pending: !!zone.onCall, total: t.total,
       promotion_id: t.promo?.id ?? null, promotion_label: t.promo ? t.promo.code ?? t.promo.name : null, payment_method: provider.id, payment_status: provider.id === "cod" ? "unpaid" : "pending",
     })} returning id, token, total`;
     await tx`insert into order_items ${tx(lines.map((l) => ({ order_id: o.id, product_id: l.productId, variant_id: l.variantId, name: l.name, variant_name: l.variant, media_id: l.imageId, unit_price: l.unitPrice, quantity: l.quantity })))}`;
@@ -74,10 +74,11 @@ export async function placeOrder(i: CheckoutInput): Promise<{ token: string; red
 
 export async function changeStatus(orderId: number, to: OrderStatus, actor: string) {
   await sql.begin(async (tx) => {
-    const [o] = await tx`select status, payment_status, promotion_id from orders where id = ${orderId} for update`;
+    const [o] = await tx`select status, payment_status, promotion_id, shipping_pending from orders where id = ${orderId} for update`;
     if (!o) throw new ShopError("Commande introuvable.");
     const from = o.status as OrderStatus;
     if (!NEXT_STATUS[from].includes(to)) throw new ShopError(`Passage impossible de « ${ORDER_STATUS[from]} » à « ${ORDER_STATUS[to]} ».`);
+    if (to !== "cancelled" && o.shipping_pending) throw new ShopError("Indiquez d'abord les frais de livraison convenus avec le client.");
     if (to === "refunded" && o.payment_status !== "paid") throw new ShopError("Remboursement impossible : aucun paiement n'a été enregistré.");
     if (to === "cancelled" || (to === "refunded" && from === "delivered")) {
       // Une annulation remet les articles en stock ; un remboursement après livraison n'y touche pas.
@@ -98,12 +99,20 @@ export async function changeStatus(orderId: number, to: OrderStatus, actor: stri
   revalidateTag("catalog", { expire: 0 });
 }
 
+/** Fixe les frais convenus par téléphone. Impossible une fois la commande payée ou close. */
+export async function setShipping(orderId: number, fee: number, actor: string) {
+  const r = await sql`update orders set shipping = ${fee}, total = subtotal - discount + ${fee}, shipping_pending = false where id = ${orderId} and shipping_pending and payment_status <> 'paid' and status = 'pending' returning id`;
+  if (!r.length) throw new ShopError("Les frais de cette commande ne sont plus modifiables.");
+  await sql`insert into order_events ${sql({ order_id: orderId, kind: "shipping", detail: `Frais de livraison convenus : ${fee ? formatPrice(fee) : "offerts"}`, actor })}`;
+}
+
 /** Seul point d'entrée qui marque une commande payée : notification signée du fournisseur, ou encaissement constaté par le propriétaire. */
 export async function confirmPayment(o: { orderId: number; provider: string; amount: number; ref: string | null; by: string }) {
   await sql.begin(async (tx) => {
-    const [order] = await tx`select total, payment_status from orders where id = ${o.orderId} for update`;
+    const [order] = await tx`select total, payment_status, shipping_pending from orders where id = ${o.orderId} for update`;
     if (!order) throw new ShopError("Commande introuvable.");
     if (order.payment_status === "paid") return;
+    if (order.shipping_pending) throw new ShopError("Indiquez d'abord les frais de livraison convenus avec le client.");
     if (order.payment_status === "refunded") throw new ShopError("Cette commande a déjà été remboursée.");
     if (order.total !== o.amount) throw new ShopError("Le montant reçu ne correspond pas au total de la commande.");
     const upd = o.ref ? await tx`update payments set status = 'paid', confirmed_by = ${o.by}, updated_at = now() where provider_ref = ${o.ref} and order_id = ${o.orderId} returning id` : [];

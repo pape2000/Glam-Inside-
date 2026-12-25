@@ -6,7 +6,7 @@ import sharp from "sharp";
 import { sql } from "./db";
 
 export const WIDTHS = [320, 640, 1080, 1600] as const;
-const REMOTE = /^https:\/\/d2j6dbq0eux0bg\.cloudfront\.net\/images\/83841896\/[\w.-]+$/; // seules les photos de la boutique Ecwid
+const REMOTE = /^https:\/\/d2j6dbq0eux0bg\.cloudfront\.net\/images\/83841896\/(products\/\d+\/)?[\w.-]+$/; // seules les photos de la boutique Ecwid
 const MAX = 12 * 1024 * 1024, BUCKET = "glam-media";
 const supa = () => (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY ? { url: process.env.SUPABASE_URL.replace(/\/$/, ""), key: process.env.SUPABASE_SERVICE_ROLE_KEY } : null);
 const dir = () => process.env.MEDIA_DIR || null;

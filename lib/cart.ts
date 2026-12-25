@@ -7,7 +7,7 @@ import { getZones, loadPromotions } from "./shop";
 const COOKIE = "gi_panier";
 const UUID = /^[0-9a-f-]{36}$/;
 export type CartLine = { id: number; productId: number; variantId: number | null; slug: string; name: string; variant: string | null; imageId: string | null; unitPrice: number; quantity: number; max: number; available: boolean };
-export type CartView = { lines: CartLine[]; count: number; subtotal: number; discount: number; promotion: { name: string; code: string | null } | null; code: string | null; codeError: string | null; shipping: number | null; total: number; zones: Zone[]; issues: string[] };
+export type CartView = { lines: CartLine[]; count: number; subtotal: number; discount: number; promotion: { name: string; code: string | null } | null; code: string | null; codeError: string | null; shipping: number | null; shippingPending: boolean; total: number; zones: Zone[]; issues: string[] };
 
 export async function cartId() {
   const v = (await cookies()).get(COOKIE)?.value;
@@ -52,7 +52,7 @@ export async function getCart(zoneId?: number | null): Promise<CartView> {
   const lines = cart ? await loadLines(sql, id!) : [];
   const t = await priceCart(lines, cart?.promo_code ?? null, zones.find((z) => z.id === zoneId) ?? null);
   const issues = lines.filter((l) => !l.available).map((l) => (l.max === 0 ? `${l.name} n'est plus disponible.` : `${l.name} : il en reste ${l.max}.`));
-  return { lines: lines.map(({ categoryIds: _, ...l }) => l), count: lines.reduce((s, l) => s + l.quantity, 0), subtotal: t.subtotal, discount: t.discount, promotion: t.promotion, code: cart?.promo_code ?? null, codeError: lines.length ? t.codeError : null, shipping: t.shipping, total: t.total, zones, issues };
+  return { lines: lines.map(({ categoryIds: _, ...l }) => l), count: lines.reduce((s, l) => s + l.quantity, 0), subtotal: t.subtotal, discount: t.discount, promotion: t.promotion, code: cart?.promo_code ?? null, codeError: lines.length ? t.codeError : null, shipping: t.shipping, shippingPending: t.shippingPending, total: t.total, zones, issues };
 }
 
 export class ShopError extends Error {}

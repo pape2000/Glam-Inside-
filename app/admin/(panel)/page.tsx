@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const a = await requireAdmin(), sp = await searchParams, r = parseRange(sp), [d, setup] = await Promise.all([overview(r), setupState()]);
   const { cur: c, prev: p } = d, q = `du=${iso(r.from)}&au=${iso(new Date(+r.to - 1))}`, st = (s: string) => `/admin/commandes?statut=${s}&${q}`;
   const none = (title: string, text: string, icon: string) => <Empty title={title} text={text} icon={icon} />;
-  const todo = [!setup.zones && { t: "Créez une zone de livraison", x: "Sans zone active, vos clients ne peuvent pas valider leur commande.", h: "/admin/livraison", l: "Ajouter une zone" }, setup.photos > 0 && { t: `Rapatriez ${num(setup.photos)} photographies`, x: "Elles sont encore hébergées par Ecwid. Copiez-les avant de résilier votre abonnement.", h: "/admin/produits/import", l: "Rapatrier" }].filter((x) => !!x);
+  const todo = [!setup.zones && { t: "Créez une zone de livraison", x: "Sans zone active, vos clients ne peuvent pas valider leur commande.", h: "/admin/livraison", l: "Ajouter une zone" }, !!setup.zones && !setup.priced && { t: "Ajoutez vos tarifs de livraison", x: "Pour l'instant, les frais sont convenus par téléphone après chaque commande.", h: "/admin/livraison", l: "Fixer les tarifs" }, setup.photos > 0 && { t: `Rapatriez ${num(setup.photos)} photographies`, x: "Elles sont encore hébergées par Ecwid. Copiez-les avant de résilier votre abonnement.", h: "/admin/produits/import", l: "Rapatrier" }].filter((x) => !!x);
   return (
     <>
       <Head title={`Bonjour, ${a.name.split(" ")[0]}`} text="Vos chiffres viennent directement des commandes et des visites enregistrées." />

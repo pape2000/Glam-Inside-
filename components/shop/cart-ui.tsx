@@ -51,13 +51,13 @@ export function PromoCode({ cart }: { cart: CartView }) {
   );
 }
 export function Totals({ cart, final }: { cart: CartView; final?: boolean }) {
-  const min = cart.zones.length ? Math.min(...cart.zones.map((z) => z.fee)) : null;
+  const fixed = cart.zones.filter((z) => !z.onCall), min = fixed.length ? Math.min(...fixed.map((z) => z.fee)) : null;
   return (
     <dl className="space-y-2.5 tabular-nums">
       <div className="flex justify-between"><dt>Sous-total</dt><dd>{formatPrice(cart.subtotal)}</dd></div>
       {cart.discount > 0 && <div className="flex justify-between text-ok"><dt>Remise{cart.promotion ? ` · ${cart.promotion.code ?? cart.promotion.name}` : ""}</dt><dd>−{formatPrice(cart.discount)}</dd></div>}
-      <div className="flex justify-between"><dt>Livraison</dt><dd className="text-right">{cart.shipping === 0 ? "Offerte" : cart.shipping !== null ? formatPrice(cart.shipping) : min === null ? "Selon la zone" : `À partir de ${formatPrice(min)}`}</dd></div>
-      <div className="flex items-baseline justify-between border-t border-noir/20 pt-4 text-lg font-medium"><dt>{cart.shipping === null && !final ? "Total hors livraison" : "Total"}</dt><dd className="t3">{formatPrice(cart.total)}</dd></div>
+      <div className="flex justify-between"><dt>Livraison</dt><dd className="text-right">{cart.shippingPending ? "À confirmer avec vous" : cart.shipping === 0 ? "Offerte" : cart.shipping !== null ? formatPrice(cart.shipping) : min === null ? "Selon la zone" : `À partir de ${formatPrice(min)}`}</dd></div>
+      <div className="flex items-baseline justify-between border-t border-noir/20 pt-4 text-lg font-medium"><dt>{cart.shippingPending || (cart.shipping === null && !final) ? "Total hors livraison" : "Total"}</dt><dd className="t3">{formatPrice(cart.total)}</dd></div>
     </dl>
   );
 }

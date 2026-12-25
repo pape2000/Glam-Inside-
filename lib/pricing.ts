@@ -6,7 +6,7 @@ export type Promotion = {
   productIds: number[]; excludedIds: number[]; categoryIds: number[];
 };
 export type PricedLine = { productId: number; categoryIds: number[]; unitPrice: number; quantity: number };
-export type Zone = { id: number; name: string; areas: string[]; fee: number; freeFrom: number | null; delay: string };
+export type Zone = { id: number; name: string; areas: string[]; fee: number; freeFrom: number | null; delay: string; onCall?: boolean };
 
 export const isEligible = (p: Promotion, productId: number, categoryIds: number[]) =>
   !p.excludedIds.includes(productId) &&
@@ -48,8 +48,8 @@ export function computeTotals(lines: PricedLine[], promos: { code: Promotion | n
     if (r.amount > discount) { best = p; discount = r.amount; }
   }
   const net = subtotal - discount;
-  const shipping = zone ? (zone.freeFrom !== null && net >= zone.freeFrom ? 0 : zone.fee) : null;
-  return { subtotal, discount, promotion: best && { id: best.id, name: best.name, code: best.code }, codeError, shipping, total: net + (shipping ?? 0) };
+  const shipping = zone ? (zone.onCall ? 0 : zone.freeFrom !== null && net >= zone.freeFrom ? 0 : zone.fee) : null;
+  return { subtotal, discount, promotion: best && { id: best.id, name: best.name, code: best.code }, codeError, shipping, shippingPending: !!zone?.onCall, total: net + (shipping ?? 0) };
 }
 
 export const formatPrice = (n: number) => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f")}\u00a0FCFA`;
