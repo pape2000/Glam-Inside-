@@ -4,7 +4,7 @@ import { BRAND_ICONS } from "@/lib/brand-icons";
 import { formatPrice } from "@/lib/pricing";
 
 /** « framed » : rendu carré, cadré sur le produit. Sinon la photographie entière. */
-export const src = (id: string, w: number, framed = false) => `/media/${id}/${framed ? "c" : ""}${w}`;
+export const src = (id: string, w: number, framed = false) => `/media/${id}/${framed ? "d" : ""}${w}`;
 const W = [320, 640, 1080, 1600];
 export function Img({ id, alt, sizes, priority, className = "", fit, framed }: { id: string | null | undefined; alt: string; sizes: string; priority?: boolean; className?: string; fit?: "contain"; framed?: boolean }) {
   if (!id) return <Sans className={className} />;

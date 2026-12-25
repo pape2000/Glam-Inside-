@@ -23,9 +23,13 @@ export async function analyse(input: Buffer): Promise<Frame> {
       return { x: Math.round((x0 + x1) / 2 - s / 2), y: Math.round((y0 + y1) / 2 - s / 2), s, bg, u, c };
     }
   }
-  // Photo d'ambiance : presque carrée, on la recentre ; sinon elle reste entière.
-  const s = max / min <= 1.14 ? min : max;
-  return { x: Math.round((W - s) / 2), y: Math.round((H - s) / 2), s, bg, u, c };
+  // Photo d'ambiance : un carré pris dans l'image, là où se trouvent les détails. Il ne s'agrandit que si le sujet n'y tient pas.
+  const tall = H >= W, rows = Array.from({ length: Math.ceil(max / step) }, () => 0), lum = (x: number, y: number) => { const i = at(x, y); return data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11; };
+  for (let y = step; y < H; y += step) for (let x = step; x < W; x += step) if (Math.abs(lum(x, y) - lum(x - step, y)) + Math.abs(lum(x, y) - lum(x, y - step)) > 40) rows[Math.floor((tall ? y : x) / step)]++;
+  const sum = rows.reduce((a, b) => a + b, 0), edgeAt = (q: number) => { let a = 0; for (let k = 0; k < rows.length; k++) { a += rows[k]; if (a >= sum * q) return k * step; } return max; };
+  const a = sum ? edgeAt(0.015) : 0, b = sum ? edgeAt(0.985) : min, s = max / min <= 1.14 ? min : Math.round(Math.min(max, Math.max(min, (b - a) * 1.05)));
+  const long = max / min <= 1.14 ? Math.round((max - s) / 2) : Math.round(Math.max(0, Math.min(max - s, (a + b) / 2 - s / 2))), short = Math.round((min - s) / 2);
+  return { x: tall ? short : long, y: tall ? long : short, s, bg, u, c };
 }
 export async function square(input: Buffer, f: Frame, size: number, quality: number): Promise<Buffer> {
   const { width: W = 0, height: H = 0 } = await sharp(input).metadata(), out = Math.min(size, Math.max(320, Math.round(f.s * 1.4))), k = out / f.s;
@@ -35,5 +39,8 @@ export async function square(input: Buffer, f: Frame, size: number, quality: num
   const part = white(sharp(input).flatten({ background: f.bg }).toColourspace("srgb")).extract({ left: l, top: t, width: r - l, height: b - t }).resize(Math.min(w, out), Math.min(h, out), { fit: "fill", kernel: "lanczos3" });
   if (w >= out && h >= out) return part.webp({ quality, effort: 4 }).toBuffer();
   const base = f.u ? sharp({ create: { width: out, height: out, channels: 3, background: back } }) : sharp(await sharp(input).resize(out, out, { fit: "cover" }).blur(Math.max(8, out / 22)).modulate({ saturation: 0.7 }).toBuffer());
-  return base.composite([{ input: await part.png({ compressionLevel: 1 }).toBuffer(), left: Math.max(0, Math.min(out - Math.min(w, out), Math.round((l - f.x) * k))), top: Math.max(0, Math.min(out - Math.min(h, out), Math.round((t - f.y) * k))) }]).webp({ quality, effort: 4 }).toBuffer();
+  const pw = Math.min(w, out), ph = Math.min(h, out), fx = !f.u && pw < out ? Math.round(pw * 0.09) : 0, fy = !f.u && ph < out ? Math.round(ph * 0.09) : 0; let top = await part.png({ compressionLevel: 1 }).toBuffer();
+  // Fond prolongé : les bords se fondent, sans raccord visible.
+  if (fx || fy) { const horizontal = fx > 0, e = ((horizontal ? fx / pw : fy / ph) * 100).toFixed(2), mask = `<svg xmlns="http://www.w3.org/2000/svg" width="${pw}" height="${ph}"><defs><linearGradient id="g" x1="0" y1="0" x2="${horizontal ? 1 : 0}" y2="${horizontal ? 0 : 1}"><stop offset="0" stop-opacity="0"/><stop offset="${e}%" stop-opacity="1"/><stop offset="${100 - Number(e)}%" stop-opacity="1"/><stop offset="100%" stop-opacity="0"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`; top = await sharp(top).ensureAlpha().composite([{ input: Buffer.from(mask), blend: "dest-in" }]).png({ compressionLevel: 1 }).toBuffer(); }
+  return base.composite([{ input: top, left: Math.max(0, Math.min(out - Math.min(w, out), Math.round((l - f.x) * k))), top: Math.max(0, Math.min(out - Math.min(h, out), Math.round((t - f.y) * k))) }]).webp({ quality, effort: 4 }).toBuffer();
 }

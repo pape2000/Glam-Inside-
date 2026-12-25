@@ -30,7 +30,7 @@ Le script écrit une sauvegarde, refuse une cible non vide, copie les données e
 
 **Couverture vidéo.** Une vidéo par appareil, réglée dans Produits, Couverture et vidéos. Les deux vidéos d'origine, dans `assets/couverture`, sont installées une seule fois par `scripts/seed-cover.mjs`.
 
-**Photos produits.** `scripts/frame-photos.mjs` mesure chaque photo au build (`media.frame`), puis `/media/<id>/c640` la sert dans un cadre carré centré sur le produit. L'original n'est jamais modifié.
+**Photos produits.** `scripts/frame-photos.mjs` mesure chaque photo au build (`media.frame`), puis `/media/<id>/d640` la sert dans un cadre carré centré sur le produit. L'original n'est jamais modifié.
 
 **Variantes.** Types et valeurs dans `option_types` et `option_values`, déclinaisons par produit dans `product_variants`, reliées par `variant_values`.
 
