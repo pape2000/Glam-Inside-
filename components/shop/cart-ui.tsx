@@ -22,7 +22,7 @@ export function Lines({ cart }: { cart: CartView }) {
     <ul className="divide-y divide-trait">
       {cart.lines.map((l) => (
         <li key={l.id} className="grid grid-cols-[5.5rem_1fr] gap-4 py-5 sm:grid-cols-[7rem_1fr] sm:gap-6">
-          <Link href={`/produit/${l.slug}`} className="photo cadre-s block aspect-square" tabIndex={-1} aria-hidden="true"><img src={l.imageId ? src(l.imageId, 320) : "/brand/mark.png"} alt="" width={320} height={320} loading="lazy" /></Link>
+          <Link href={`/produit/${l.slug}`} className="photo cadre-s block aspect-square" tabIndex={-1} aria-hidden="true"><img src={l.imageId ? src(l.imageId, 320, true) : "/brand/mark.png"} alt="" width={320} height={320} loading="lazy" /></Link>
           <div className="flex min-w-0 flex-col">
             <div className="flex justify-between gap-3">
               <div className="min-w-0"><Link href={`/produit/${l.slug}`} className="nom hover:text-or-fonce">{l.name}</Link>{l.variant && <p className="text-sm text-pierre">{l.variant}</p>}<p className="text-sm text-pierre tabular-nums">{formatPrice(l.unitPrice)} l&apos;unité</p></div>

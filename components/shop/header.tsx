@@ -14,7 +14,7 @@ export function Header({ nav, brand, hasPromo }: Props) {
   useEffect(() => { refreshCart(); }, []);
   useEffect(() => { menu.current?.close(); search.current?.close(); openCart(false); }, [path]);
   const go = (e: React.FormEvent) => { e.preventDefault(); if (q.trim()) { search.current?.close(); router.push(`/recherche?q=${encodeURIComponent(q.trim())}`); } };
-  const extra = [{ name: "Collections", href: "/collections" }, ...(hasPromo ? [{ name: "Promotions", href: "/promotions" }] : [])];
+  const extra = [{ name: "Collections", href: "/collections" }, ...(hasPromo ? [{ name: "Sélection précieuse", href: "/promotions" }] : [])];
   const on = (h: string) => path === h;
   const link = "relative py-6 text-[.9375rem] after:absolute after:inset-x-0 after:bottom-4 after:h-px after:origin-left after:scale-x-0 after:bg-or after:transition-transform after:duration-300 hover:after:scale-x-100 aria-[current=page]:after:scale-x-100";
   return (

@@ -4,6 +4,7 @@ import path from "node:path";
 import { del as blobDel, get as blobGet, put as blobPut } from "@vercel/blob";
 import sharp from "sharp";
 import { sql } from "./db";
+import { analyse, square, type Frame } from "./frame";
 
 export const WIDTHS = [320, 640, 1080, 1600] as const;
 const REMOTE = /^https:\/\/d2j6dbq0eux0bg\.cloudfront\.net\/images\/83841896\/(products\/\d+\/)?[\w.-]+$/; // seules les photos de la boutique Ecwid
@@ -51,7 +52,7 @@ export async function storeUpload(input: Buffer, alt: string): Promise<string> {
   const { data, info } = await master(input).catch(() => { throw new Error("Ce fichier n'est pas une image lisible (JPEG, PNG, WebP ou AVIF)."); });
   const id = crypto.randomUUID(), storage_key = `original/${id}.webp`;
   await put(storage_key, data, "image/webp");
-  await sql`insert into media ${sql({ id, storage_key, width: info.width, height: info.height, bytes: data.length, mime: "image/webp", alt })}`;
+  await sql`insert into media ${sql({ id, storage_key, width: info.width, height: info.height, bytes: data.length, mime: "image/webp", alt, frame: sql.json((await analyse(data)) as never) })}`;
   return id;
 }
 async function fetchRemote(url: string): Promise<Buffer | null> {
@@ -75,9 +76,14 @@ export async function adopt(id: string): Promise<Buffer | null> {
   }
   return data;
 }
-export async function rendition(id: string, width: number): Promise<Buffer | null> {
-  const src = await adopt(id);
-  return src && sharp(src).resize({ width, withoutEnlargement: true }).webp({ quality: width <= 640 ? 76 : 80, effort: 4 }).toBuffer();
+/** Largeurs simples, ou « c640 » pour le rendu carré, cadré sur le produit. */
+export async function rendition(id: string, width: number, framed = false): Promise<Buffer | null> {
+  const src = await adopt(id); if (!src) return null;
+  const quality = width <= 640 ? 78 : 82;
+  if (!framed) return sharp(src).resize({ width, withoutEnlargement: true }).webp({ quality, effort: 4 }).toBuffer();
+  const [m] = await sql`select frame from media where id = ${id}`; let f = m?.frame as Frame | null;
+  if (!f) { f = await analyse(src); await sql`update media set frame = ${sql.json(f as never)} where id = ${id}`; }
+  return square(src, f, width, quality);
 }
 export async function removeMediaIfUnused(id: string) {
   const [m] = await sql`delete from media m where id = ${id}

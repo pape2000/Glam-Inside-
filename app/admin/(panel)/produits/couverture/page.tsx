@@ -13,5 +13,5 @@ export default async function Page() {
   const hero = ((p?.snapshot ?? []) as { id: string; type: string; enabled: boolean; content: { image?: string | null } }[]).find((s) => s.type === "hero" && s.enabled);
   return <><Head title="Couverture et vidéos" text="Deux vidéos distinctes : l'une pour les ordinateurs, l'autre pour les téléphones. Rien ne change sur la boutique avant la publication." />
     {!hero ? <div className="mb-6"><Info tone="alerte">La section « Grande bannière » est désactivée ou absente. <Link href="/admin/sections" className="underline">Réactivez-la dans Sections</Link> pour afficher la couverture.</Info></div> : hero.content.image && <div className="mb-6"><Info tone="alerte">Une image fixe est choisie dans la section « Grande bannière » et remplace la vidéo. <Link href={`/admin/sections/${hero.id}`} className="underline">Retirez-la</Link> pour afficher la couverture vidéo.</Info></div>}
-    <CoverEditor live={live} initial={draft ? cleanCover(draft) : live} hasDraft={!!draft} hasPrevious={!!at("cover_previous")} clips={clips.map((c) => ({ ...c })) as unknown as Clip[]} heroId={hero?.id ?? null} /></>;
+    <CoverEditor live={live} initial={draft ? cleanCover(draft) : live} hasDraft={!!draft} hasPrevious={!!at("cover_previous")} clips={clips.map((c) => ({ ...c })) as unknown as Clip[]} /></>;
 }

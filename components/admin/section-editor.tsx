@@ -1,23 +1,12 @@
 "use client";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useRef, useState, useTransition } from "react";
-import { addSection, deleteSubscriber, publishSections, saveSection } from "@/app/admin/actions/site";
+import { deleteSubscriber, publishSections, saveSection } from "@/app/admin/actions/site";
 import { Icon } from "@/components/ui";
-import { SECTION_TYPES, sectionType, STYLE_FIELDS, type Field as F, type Section } from "@/lib/section-types";
+import { sectionType, STYLE_FIELDS, type Field as F, type Section } from "@/lib/section-types";
 import { Act, ImageField, ProductPicker, toast } from "./client";
 import { Head, Panel } from "./ui";
 
-/* Vignettes schématiques de la bibliothèque. */
-const b = (x: number, y: number, w: number, h: number, f = "#d8c8a6", r = 2) => <rect key={`${x}-${y}-${w}`} x={x} y={y} width={w} height={h} rx={r} fill={f} />;
-const D = "#0a0a0a", G = "#b8954a", row = (y: number, n: number, h: number) => Array.from({ length: n }, (_, i) => b(10 + i * (140 / n), y, 140 / n - 6, h));
-const THUMB: Record<string, React.ReactNode> = {
-  hero: [b(10, 26, 52, 8, D), b(10, 38, 40, 8, D), b(10, 56, 24, 9, G), b(76, 14, 42, 64, "#d8c8a6", 9), b(124, 14, 26, 29), b(124, 49, 26, 29)], carousel: [b(0, 0, 160, 92, "#cbb88f", 0), b(12, 46, 70, 9, D), b(12, 62, 26, 9, "#fff"), b(134, 74, 6, 6, D, 3), b(144, 74, 6, 6, "#fff", 3)], products: [b(10, 10, 50, 7, D), ...row(26, 4, 42), ...row(73, 4, 4).map((_, i) => b(10 + i * 35, 73, 20, 4, D))], new: [b(10, 10, 60, 7, D), ...row(26, 4, 42), b(12, 28, 14, 6, G)], bestsellers: [b(10, 10, 44, 7, D), ...row(26, 4, 48), b(12, 28, 8, 8, G, 4)], promotions: [b(10, 10, 40, 7, D), ...row(26, 4, 42), b(12, 58, 14, 7, D)], categories: [b(10, 10, 66, 72, "#cbb88f", 9), b(82, 10, 32, 33), b(119, 10, 32, 33), b(82, 49, 32, 33), b(119, 49, 32, 33)], brand: [b(10, 30, 50, 8, D), b(10, 44, 58, 4), b(10, 52, 50, 4), b(90, 10, 60, 72, "#cbb88f", 9)], gallery: [b(10, 10, 44, 42), b(10, 57, 44, 25), b(59, 10, 44, 25), b(59, 40, 44, 42), b(108, 10, 42, 72)], testimonials: [...[10, 58, 106].flatMap((x) => [b(x, 24, 42, 4, D), b(x, 32, 38, 4, D), b(x, 40, 30, 4, D), b(x, 56, 20, 4, G)])], newsletter: [b(0, 0, 160, 92, D, 0), b(12, 30, 52, 8, "#fff"), b(82, 34, 44, 12, "#fff"), b(129, 34, 22, 12, G)], editorial: [b(0, 0, 160, 92, "#202b39", 0), b(12, 12, 62, 68, "#cbb88f", 9), b(86, 28, 52, 8, "#fff"), b(86, 42, 58, 4), b(86, 60, 26, 9, G)], featured: [b(10, 10, 40, 7, D), ...row(26, 4, 48), b(16, 30, 7, 7, G, 4)], banners: [b(10, 16, 67, 60, "#cbb88f", 7), b(83, 16, 67, 60, "#cbb88f", 7), b(17, 62, 34, 6, D), b(90, 62, 34, 6, D)], reassurance: [...[10, 60, 110].flatMap((x) => [b(x, 36, 36, 6, D), b(x, 47, 30, 4)])],
-};
-export function SectionLibrary() {
-  const router = useRouter(), [busy, start] = useTransition();
-  return <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{SECTION_TYPES.map((t) => <li key={t.type}><button type="button" disabled={busy} className="group block w-full rounded-lg text-left" onClick={() => start(async () => { const r = await addSection(t.type); toast(r); if (r.id) router.push(`/admin/sections/${r.id}`); })}><svg viewBox="0 0 160 92" className="w-full rounded-lg rounded-tl-3xl rounded-br-3xl border border-trait bg-ivoire group-hover:border-or" aria-hidden="true">{THUMB[t.type]}</svg><span className="mt-2 block font-medium">{t.name}</span><span className="block text-sm text-pierre">{t.about}</span></button></li>)}</ul>;
-}
 type Cat = { id: number; label: string; sub: boolean };
 type Bag = Record<string, unknown>;
 function Control({ f, v, set, cats, path }: { f: F; v: unknown; set: (v: unknown) => void; cats: Cat[]; path: string }) {

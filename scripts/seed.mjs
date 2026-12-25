@@ -2,7 +2,7 @@ const typo = (v) => JSON.parse(JSON.stringify(v).replace(/(\p{L})'(?=\p{L})/gu, 
 // Contenu éditorial initial. N'écrase jamais ce que le propriétaire a modifié.
 export async function seedContent(sql) {
   const put = (key, value) => sql`insert into settings (key, value) values (${key}, ${sql.json(typo(value))}) on conflict (key) do nothing`;
-  await put("brand", { name: "Glam'Inside", slogan: "Parfumerie & accessoires", logo: null, mark: null, favicon: null, announcement: "Livraison en moins de 24 h · Paiement à la réception",
+  await put("brand", { name: "Glam'Inside", slogan: "Parfumerie & accessoires", logo: null, mark: null, favicon: null, announcement: "",
     about: "Une collection raffinée de parfums, de lunettes et d'accessoires, choisie pour celles et ceux qui recherchent l'exclusivité." });
   await put("contact", { phone: "+221 78 486 63 27", whatsapp: "221784866327", email: "glaminsidesn@gmail.com", address: "" });
   await put("visitors", { mode: "real", publicDisplay: false, min: 3, max: 12, interval: 20 });
@@ -25,18 +25,18 @@ export async function seedContent(sql) {
   const cat = async (slug) => (await sql`select id from categories where slug = ${slug}`)[0]?.id ?? null;
   const S = [
     ["hero", "Grande bannière", { eyebrow: "", title: "L'élégance vient de l'intérieur", text: "Parfums, lunettes, montres et bijoux, choisis pour celles et ceux qui recherchent l'exclusivité.", button: "Découvrir les parfums", link: "/collections/parfums", button2: "Toutes les collections", link2: "/collections", products: await names("Jean Paul Gaultier Divine", "EMBERLYN", "MATAMBA"), theme: "noir", height: 88 }],
-    ["reassurance", "Nos engagements", { items: [{ title: "Livraison en moins de 24 h", text: "Un appel, un livreur, votre commande." }, { title: "Paiement à la réception", text: "Vous réglez quand vous recevez." }, { title: "À votre écoute 7 j/7", text: "Par téléphone et sur WhatsApp." }], theme: "blanc" }],
+    ["new", "Nouveautés", { title: "Dernières arrivées", text: "", limit: 4, button: "", link: "", theme: "blanc" }],
     ["categories", "Les univers", { title: "Les univers", text: "", categories: [], theme: "blanc" }],
     ["products", "Parfums à l'honneur", { title: "Le sillage avant tout", text: "Les grandes maisons et nos compositions, du floral poudré au boisé profond.", category: await cat("parfums"), products: [], limit: 5, layout: "editoriale", onlyAvailable: true, button: "Tous les parfums", link: "/collections/parfums", theme: "blanc" }],
     ["editorial", "Montres Glam'Inside", { title: "L'Afrique au centre du cadran", text: "Nos montres signées Glam'Inside portent le continent en leur cœur. Un trait graphique, un bracelet milanais, une heure qui raconte d'où l'on vient.", button: "Voir les montres", link: "/collections/montres", image: null, products: await names("MATAMBA"), side: "gauche", theme: "noir" }],
-    ["new", "Nouveautés", { title: "Dernières arrivées", text: "", limit: 4, button: "", link: "", theme: "blanc" }],
+    ["promotions", "Sélection précieuse", { title: "La sélection précieuse", text: "Des pièces choisies, à un prix d'exception, tant qu'elles sont là.", limit: 4, layout: "vitrine", button: "Voir toute la sélection", link: "/promotions", theme: "ivoire" }],
     ["bestsellers", "Meilleures ventes", { title: "Les plus demandés", text: "", products: [], limit: 4, theme: "ivoire" }],
-    ["products", "Bracelets", { title: "Au poignet", text: "Cuir tressé et lignes nettes. À porter seuls ou superposés.", category: await cat("bracelets"), products: [], limit: 4, onlyAvailable: true, button: "Tous les bracelets", link: "/collections/bracelets", theme: "blanc" }],
-    ["promotions", "Promotions", { title: "Prix doux", text: "Une sélection à prix réduit, dans la limite des stocks.", limit: 4, button: "Toutes les promotions", link: "/promotions", theme: "ivoire" }],
-    ["brand", "La maison", { title: "Glam'Inside, la maison", text: "Chez Glam'Inside, rencontrez l'élégance. Nous réunissons des parfums envoûtants, des lunettes au dessin net et des accessoires pensés pour durer. Chaque pièce est choisie avec soin, pour celles et ceux qui recherchent l'exclusivité.", image: null, products: await names("GLAM 100"), button: "Nous écrire sur WhatsApp", link: "whatsapp", theme: "ivoire" }],
+    ["brand", "La maison", { title: "Glam'Inside, la maison", text: "Chez Glam'Inside, rencontrez l'élégance. Nous réunissons des parfums envoûtants, des lunettes au dessin net et des accessoires pensés pour durer. Chaque pièce est choisie avec soin, pour celles et ceux qui recherchent l'exclusivité.", image: null, products: await names("GLAM 100"), button: "Nous écrire sur WhatsApp", link: "whatsapp", theme: "blanc" }],
     ["newsletter", "Newsletter", { title: "Les arrivages, avant tout le monde", text: "Un message de temps en temps. Rien d'autre.", button: "S'inscrire", theme: "noir" }],
+    ["products", "Bracelets", { title: "Au poignet", text: "Cuir tressé et lignes nettes. À porter seuls ou superposés.", category: await cat("bracelets"), products: [], limit: 4, onlyAvailable: true, button: "Tous les bracelets", link: "/collections/bracelets", theme: "blanc" }],
+    ["reassurance", "Nos engagements", { items: [{ title: "Livraison en moins de 24 h", text: "Un appel, un livreur, votre commande." }, { title: "Paiement à la réception", text: "Vous réglez quand vous recevez." }, { title: "À votre écoute 7 j/7", text: "Par téléphone et sur WhatsApp." }], theme: "blanc" }],
   ];
-  const rows = S.map(([type, name, content], position) => ({ id: crypto.randomUUID(), type, name, content: typo(content), position, enabled: name !== "Bracelets" }));
+  const rows = S.map(([type, name, content], position) => ({ id: crypto.randomUUID(), type, name, content: typo(content), position, enabled: !["Bracelets", "Nos engagements"].includes(name) }));
   for (const r of rows) await sql`insert into sections (id, type, name, content, position, enabled) values (${r.id}, ${r.type}, ${r.name}, ${sql.json(r.content)}, ${r.position}, ${r.enabled})`;
   await sql`insert into section_publications (snapshot, author) values (${sql.json(rows)}, 'Installation')`;
   await sql`insert into settings (key, value) values ('seeded', 'true')`;

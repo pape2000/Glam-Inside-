@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { PromotionForm } from "@/components/admin/small-forms";
+import { PromotionForm } from "@/components/admin/promotion-form";
 import { Head } from "@/components/admin/ui";
 import { requireAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";

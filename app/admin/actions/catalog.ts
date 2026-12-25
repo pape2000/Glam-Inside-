@@ -1,4 +1,5 @@
 "use server";
+import { TONES } from "@/components/ui";
 import { act, bool, idList, int, json, str, type Result } from "@/lib/action";
 import { logActivity } from "@/lib/auth";
 import { ShopError } from "@/lib/cart";
@@ -15,7 +16,7 @@ export const uploadMedia = async (f: FormData): Promise<Result> => act(async () 
   const file = f.get("file"); if (!(file instanceof File)) throw new ShopError("Aucun fichier reçu.");
   return { ok: "Image ajoutée.", id: await storeUpload(Buffer.from(await file.arrayBuffer()), str(f, "alt", 200)) };
 });
-type VariantIn = { id?: number; name: string; price: string | number | null; stock: string | number | null; active: boolean };
+type VariantIn = { id?: number; name: string; price: string | number | null; stock: string | number | null; sku?: string; active: boolean; values?: number[] };
 const optInt = (v: unknown, label: string) => { const s = String(v ?? "").replace(/\s/g, ""); if (!s) return null; const n = Number(s); if (!Number.isSafeInteger(n) || n < 0 || n > 1e9) throw new ShopError(`${label} : saisissez un nombre entier.`); return n; };
 
 export const saveProduct = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
@@ -27,7 +28,14 @@ export const saveProduct = async (_: Result, f: FormData): Promise<Result> => ac
   const stock = int(f, "stock", "Quantité"), kind = str(f, "kind", 60), sku = str(f, "sku", 80) || null;
   const features = json<Feature[]>(f, "features", []).filter((x) => x.label?.trim() && x.value?.trim()).slice(0, 30).map((x) => ({ label: String(x.label).trim().slice(0, 80), value: String(x.value).trim().slice(0, 400) }));
   const cats = idList(json(f, "categories", [])), tags = idList(json(f, "tags", [])), images = json<{ id: string; alt: string }[]>(f, "images", []).filter((i) => /^[0-9a-f-]{36}$/.test(i.id)).slice(0, 20);
-  const variants = json<VariantIn[]>(f, "variants", []).filter((v) => v.name?.trim()).slice(0, 60);
+  const variants = json<VariantIn[]>(f, "variants", []).map((v) => ({ ...v, values: idList(v.values, 8) })).filter((v) => v.values.length || v.name?.trim()).slice(0, 60);
+  // Le nom d'une variante à options vient de ses valeurs, jamais du navigateur.
+  const vals = new Map((await sql`select v.id, v.name, v.type_id, row_number() over (order by t.position, t.id, v.position)::int ord from option_values v join option_types t on t.id = v.type_id where v.id = any(${variants.flatMap((v) => v.values)}::bigint[])`).map((r) => [r.id as number, r]));
+  for (const v of variants) if (v.values.length) {
+    const l = v.values.map((x) => vals.get(x)); if (l.some((x) => !x)) throw new ShopError("Une option n'existe plus. Rechargez la page."); if (new Set(l.map((x) => x!.type_id)).size !== l.length) throw new ShopError("Une variante ne peut avoir qu'une valeur par type.");
+    v.name = l.sort((x, y) => x!.ord - y!.ord).map((x) => x!.name).join(" · ");
+  }
+  const names = variants.map((v) => v.name.trim().toLowerCase()), twice = names.find((n, i) => names.indexOf(n) !== i); if (twice) throw new ShopError(`Deux variantes portent le même nom : « ${twice} ».`);
   const catNames = cats.length ? (await sql`select name from categories where id = any(${cats})`).map((c) => c.name) : [];
   const v = { name, sku, kind, description: str(f, "description", 12000), features: sql.json(features), price: promo ?? regular, compare_at: promo !== null ? regular : null, stock, status, featured: bool(f, "featured"), search_text: fold([name, kind, ...catNames, sku ?? ""].join(" ")) };
   const wanted = slugify(str(f, "slug") || name), slug = await freeSlug("products", wanted, id ?? 0);
@@ -44,8 +52,10 @@ export const saveProduct = async (_: Result, f: FormData): Promise<Result> => ac
     const keep = variants.map((x) => Number(x.id)).filter(Boolean);
     await tx`delete from product_variants where product_id = ${pid} and not (id = any(${keep}::bigint[]))`;
     for (const [position, x] of variants.entries()) {
-      const row = { name: x.name.trim().slice(0, 120), price: optInt(x.price, `Prix de « ${x.name} »`), stock: optInt(x.stock, `Stock de « ${x.name} »`), active: x.active !== false, position };
-      if (x.id) await tx`update product_variants set ${tx(row)} where id = ${Number(x.id)} and product_id = ${pid}`; else await tx`insert into product_variants ${tx({ ...row, product_id: pid! })}`;
+      const row = { name: x.name.trim().slice(0, 120), price: optInt(x.price, `Prix de « ${x.name} »`), stock: optInt(x.stock, `Stock de « ${x.name} »`), sku: String(x.sku ?? "").trim().slice(0, 80) || null, active: x.active !== false, position };
+      const [vr] = x.id ? await tx`update product_variants set ${tx(row)} where id = ${Number(x.id)} and product_id = ${pid} returning id` : await tx`insert into product_variants ${tx({ ...row, product_id: pid! })} returning id`;
+      if (!vr) throw new ShopError("Une variante n'existe plus. Rechargez la page.");
+      await tx`delete from variant_values where variant_id = ${vr.id}`; if (x.values.length) await tx`insert into variant_values ${tx(x.values.map((value_id) => ({ variant_id: vr.id, value_id })))}`;
     }
     return { pid: pid!, dropped: before.filter((m) => !images.some((i) => i.id === m)) };
   });
@@ -81,7 +91,7 @@ export const duplicateProduct = async (id: number): Promise<Result> => act(async
   const nid = await sql.begin(async (tx) => {
     const [n] = await tx`insert into products (slug, name, sku, kind, description, features, price, compare_at, stock, status, search_text) select ${slug}, ${name}, null, kind, description, features, price, compare_at, stock, 'draft', search_text from products where id = ${p.id} returning id`;
     await tx`insert into product_images select ${n.id}, media_id, position from product_images where product_id = ${p.id}`; await tx`insert into product_categories select ${n.id}, category_id from product_categories where product_id = ${p.id}`;
-    await tx`insert into product_tags select ${n.id}, tag_id from product_tags where product_id = ${p.id}`; await tx`insert into product_variants (product_id, name, price, stock, position, active) select ${n.id}, name, price, stock, position, active from product_variants where product_id = ${p.id}`;
+    await tx`insert into product_tags select ${n.id}, tag_id from product_tags where product_id = ${p.id}`; for (const v of await tx`select id from product_variants where product_id = ${p.id} order by position, id`) { const [c] = await tx`insert into product_variants (product_id, name, price, stock, position, active) select ${n.id}, name, price, stock, position, active from product_variants where id = ${v.id} returning id`; await tx`insert into variant_values select ${c.id}, value_id from variant_values where variant_id = ${v.id}`; }
     return n.id as number;
   });
   await logActivity(a, "duplication", "produit", nid, name); return { ok: "Copie créée en brouillon.", id: nid };
@@ -102,14 +112,16 @@ export const saveCategory = async (_: Result, f: FormData): Promise<Result> => a
 });
 export const deleteCategory = async (id: number): Promise<Result> => act(async (a) => { await sql`delete from categories where id = ${Number(id)}`; await logActivity(a, "suppression", "catégorie", id); return "Catégorie supprimée. Ses produits restent dans le catalogue."; });
 export const toggleCategory = async (id: number): Promise<Result> => act(async () => { const [c] = await sql`update categories set active = not active where id = ${Number(id)} returning active`; return c?.active ? "Catégorie affichée." : "Catégorie masquée."; });
-const TABLES = { categories: "categories", tags: "tags", social_links: "social_links", delivery_zones: "delivery_zones" } as const;
+const TABLES = { categories: "categories", tags: "tags", social_links: "social_links", delivery_zones: "delivery_zones", option_types: "option_types" } as const;
 export const reorder = async (table: keyof typeof TABLES, ids: number[]): Promise<Result> => act(async () => {
   if (!Object.hasOwn(TABLES, table)) throw new ShopError("Liste inconnue.");
   await sql`update ${sql(TABLES[table])} t set position = o.ord from unnest(${idList(ids)}::bigint[]) with ordinality o(id, ord) where t.id = o.id`; return "Ordre enregistré.";
 });
 export const saveTag = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
   const id = int(f, "id", "Étiquette"), name = str(f, "name", 40); if (!name) throw new ShopError("Donnez un nom à l'étiquette.");
-  const v = { name, slug: await freeSlug("tags", slugify(name), id ?? 0), tone: str(f, "tone") };
+  const picked = str(f, "tone", 20), free = str(f, "custom", 7).toLowerCase(), tone = picked === "libre" ? free : picked;
+  if (!Object.hasOwn(TONES, tone) && !/^#[0-9a-f]{6}$/.test(tone)) throw new ShopError("Choisissez une couleur.");
+  const v = { name, slug: await freeSlug("tags", slugify(name), id ?? 0), tone };
   let tid = id; if (id) await sql`update tags set ${sql(v)} where id = ${id}`; else tid = (await sql`insert into tags ${sql(v)} returning id`)[0].id;
   const products = idList(json(f, "products", []));
   await sql.begin(async (tx) => { await tx`delete from product_tags where tag_id = ${tid}`; if (products.length) await tx`insert into product_tags ${tx(products.map((p) => ({ product_id: p, tag_id: tid! })))}`; });

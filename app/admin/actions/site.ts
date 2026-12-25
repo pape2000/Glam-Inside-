@@ -4,14 +4,19 @@ import { changeCode, logActivity, logSecurity } from "@/lib/auth";
 import { ShopError } from "@/lib/cart";
 import { sql } from "@/lib/db";
 import { cleanContent, sectionType, STYLE_FIELDS, typo } from "@/lib/section-types";
-import { SOCIAL_ICONS } from "@/components/ui";
+import { NETWORKS, socialUrl } from "@/lib/social";
 
 const UUID = /^[0-9a-f-]{36}$/;
-export const addSection = async (type: string): Promise<Result> => act(async (a) => {
+/** Insère un modèle à la place choisie : après la section indiquée, ou en tête de page. */
+export const addSection = async (type: string, after?: string | null): Promise<Result> => act(async (a) => {
   const t = sectionType(type); if (!t) throw new ShopError("Modèle inconnu.");
   const content = { ...cleanContent([...t.fields, ...STYLE_FIELDS], t.defaults) };
-  const [s] = await sql`insert into sections (type, name, content, position) values (${t.type}, ${t.name}, ${sql.json(content as never)}, (select coalesce(max(position), -1) + 1 from sections)) returning id`;
-  await logActivity(a, "création", "section", s.id, t.name); return { ok: "Section ajoutée au brouillon.", id: s.id };
+  const id = await sql.begin(async (tx) => {
+    const ids = (await tx`select id from sections order by position, id`).map((r) => r.id as string), at = after === null ? 0 : after && ids.includes(after) ? ids.indexOf(after) + 1 : ids.length;
+    const [s] = await tx`insert into sections (type, name, content, position) values (${t.type}, ${t.name}, ${tx.json(content as never)}, 0) returning id`; ids.splice(at, 0, s.id);
+    await tx`update sections s set position = o.ord from unnest(${ids}::uuid[]) with ordinality o(id, ord) where s.id = o.id`; return s.id as string;
+  });
+  await logActivity(a, "création", "section", id, t.name); return { ok: "Section insérée dans le brouillon.", id };
 });
 export const saveSection = async (id: string, name: string, raw: Record<string, unknown>): Promise<Result> => act(async (a) => {
   const [s] = await sql`select type from sections where id = ${id}`, t = s && sectionType(s.type); if (!t) throw new ShopError("Section introuvable.");
@@ -52,9 +57,9 @@ export const saveVisitors = async (_: Result, f: FormData): Promise<Result> => a
   const min = int(f, "min", "Valeur minimale", { required: true, max: 9999 })!, max = int(f, "max", "Valeur maximale", { required: true, max: 9999 })!; if (max < min) throw new ShopError("La valeur maximale doit dépasser la valeur minimale.");
   await patch("visitors", { mode: str(f, "mode") === "simulation" ? "simulation" : "real", publicDisplay: bool(f, "publicDisplay"), min, max, interval: int(f, "interval", "Fréquence", { required: true, min: 5, max: 600 }) }); await logActivity(a, "modification", "compteur de visiteurs"); return "Compteur mis à jour.";
 });
-const https = (u: string) => { try { const x = new URL(u); if (x.protocol === "https:") return x.toString(); } catch {} throw new ShopError("L'adresse doit commencer par https://"); };
 export const saveSocial = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
-  const id = int(f, "id", "Réseau"), v = { name: str(f, "name", 40), icon: str(f, "icon", 20), url: https(str(f, "url", 300)), active: bool(f, "active") }; if (!v.name || !SOCIAL_ICONS.includes(v.icon)) throw new ShopError("Indiquez un nom et une icône.");
+  const id = int(f, "id", "Réseau"), net = NETWORKS.find((n) => n.id === str(f, "icon", 20)); if (!net) throw new ShopError("Choisissez un réseau.");
+  const r = socialUrl(net.id, str(f, "value", 300)); if ("error" in r) throw new ShopError(r.error); const v = { name: net.id === "link" ? str(f, "name", 40) || "Lien" : net.name, icon: net.id, url: r.url, active: bool(f, "active") };
   if (id) await sql`update social_links set ${sql(v)} where id = ${id}`; else await sql`insert into social_links (name, icon, url, active, position) values (${v.name}, ${v.icon}, ${v.url}, ${v.active}, (select coalesce(max(position), 0) + 1 from social_links))`; await logActivity(a, id ? "modification" : "création", "réseau", id ?? "", v.name); return "Réseau enregistré.";
 });
 export const toggleSocial = async (id: number): Promise<Result> => act(async () => { const [s] = await sql`update social_links set active = not active where id = ${Number(id)} returning active`; return s?.active ? "Réseau affiché dans le pied de page." : "Réseau masqué."; });

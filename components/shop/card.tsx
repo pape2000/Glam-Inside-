@@ -1,19 +1,23 @@
 import Link from "next/link";
 import type { Card as C } from "@/lib/shop";
 import { Badge, Img, Price } from "@/components/ui";
+import { QuickAdd } from "./quick-add";
 
+/** Carte produit : photo cadrée, étiquettes discrètes, type, nom, prix. Même gabarit partout dans la boutique. */
 export function ProductCard({ p, sizes = "(min-width: 1280px) 21vw, (min-width: 768px) 30vw, 46vw", priority, large }: { p: C; sizes?: string; priority?: boolean; large?: boolean }) {
-  const off = p.compare_at ? Math.round((1 - p.price / p.compare_at) * 100) : 0;
+  const off = p.available && p.compare_at ? Math.round((1 - p.price / p.compare_at) * 100) : 0;
   return (
-    <article className={`carte group relative ${large ? "flex h-full flex-col" : ""}`}>
-      <div className={`photo ${large ? "cadre aspect-square md:aspect-auto md:min-h-0 md:flex-1" : "cadre-s aspect-square"}`}>
-        <Img id={p.image_id} alt={p.name} sizes={sizes} priority={priority} className={`zoom ${large ? "md:absolute md:inset-0" : ""} ${p.available ? "" : "opacity-55"}`} />
-        <div className="absolute bottom-0 left-0 flex flex-wrap gap-1.5 p-3">
-          {!p.available && <Badge tone="ivoire">Épuisé</Badge>}{p.tags.slice(0, 2).map((t) => <Badge key={t.id} tone={t.tone}>{t.name}</Badge>)}{p.available && off >= 5 && <Badge tone="noir">−{off} %</Badge>}
-        </div>
+    <article className="carte group relative flex h-full flex-col">
+      <div className="photo cadre-s aspect-square">
+        <Link href={`/produit/${p.slug}`} tabIndex={-1} aria-hidden="true" className="block h-full"><Img framed id={p.image_id} alt={p.name} sizes={sizes} priority={priority} className={`zoom ${p.available ? "" : "opacity-50"}`} /></Link>
+        <div className="pointer-events-none absolute left-3 top-3 flex flex-col items-start gap-1.5">{!p.available ? <Badge tone="blanc">Épuisé</Badge> : p.tags.slice(0, 2).map((t) => <Badge key={t.id} tone={t.tone}>{t.name}</Badge>)}</div>
+        {p.available && <QuickAdd id={p.id} name={p.name} slug={p.slug} price={p.price} options={p.variant_count > 0} />}
       </div>
-      <h3 className="nom mt-4"><Link href={`/produit/${p.slug}`} className="after:absolute after:inset-0 group-hover:text-or-fonce">{p.name}</Link></h3>
-      <Price price={p.price} compareAt={p.compare_at} className="mt-1 text-[.9375rem]" />
+      <div className={`flex flex-1 flex-col pt-4 ${large ? "md:pt-6" : ""}`}>
+        {p.kind && <p className="text-[.8125rem] text-pierre">{p.kind}</p>}
+        <h3 className={`mt-0.5 ${large ? "t3" : "nom line-clamp-2"}`}><Link href={`/produit/${p.slug}`} className="underline-offset-4 hover:underline">{p.name}</Link></h3>
+        <p className={`mt-1.5 flex flex-wrap items-baseline gap-x-2.5 ${large ? "text-lg" : "text-[.9375rem]"}`}><Price price={p.price} compareAt={p.compare_at} className="[&>span:not(.sr-only)]:font-medium" />{off >= 5 && <span className="text-[.8125rem] text-or-fonce max-sm:hidden">−{off} %</span>}</p>
+      </div>
     </article>
   );
 }

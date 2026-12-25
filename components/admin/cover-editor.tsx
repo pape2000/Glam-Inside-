@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { discardCoverDraft, finishVideo, publishCover, reopenPrevious, saveCoverDraft } from "@/app/admin/actions/cover";
@@ -12,8 +11,8 @@ import { Info, Panel, Pill } from "./ui";
 
 export type Clip = { id: string; name: string; bytes: number; width: number; height: number; duration: number };
 const ME: Record<Device, { title: string; who: string; icon: string; ratio: string; advice: string }> = {
-  desktop: { title: "Vidéo pour ordinateur", who: "Vue sur ordinateur et tablette", icon: "laptop", ratio: "4 / 5", advice: "Affichée dans un grand cadre vertical, à droite du titre." },
-  mobile: { title: "Vidéo pour téléphone", who: "Vue uniquement sur téléphone", icon: "mobile", ratio: "390 / 540", advice: "Affichée sur toute la largeur de l'écran. Filmez à la verticale." },
+  desktop: { title: "Vidéo pour ordinateur", who: "Vue sur ordinateur et tablette", icon: "laptop", ratio: "16 / 9", advice: "Affichée bord à bord, sur toute la largeur. Filmez à l'horizontale." },
+  mobile: { title: "Vidéo pour téléphone", who: "Vue uniquement sur téléphone", icon: "mobile", ratio: "390 / 680", advice: "Affichée sur tout l'écran du téléphone. Filmez à la verticale." },
 };
 const mo = (b: number) => `${(b / 1048576).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`, PART = 3.5 * 1024 * 1024;
 
@@ -59,14 +58,14 @@ function SidePanel({ k, s, live, clip, set, note }: { k: Device; s: Side; live: 
   return (
     <Panel id={`couverture-${k}`} className="!p-0 overflow-hidden">
       <header className="flex items-center gap-4 bg-noir px-5 py-4 text-ivoire md:px-7"><Icon name={me.icon} className="size-8 flex-none text-or-clair" /><div className="flex-1"><h2 className="font-display text-[1.5rem] leading-tight">{me.title}</h2><p className="text-sm text-ivoire/75">{me.who}</p></div>{changed ? <Pill tone="attente">Modifiée</Pill> : filled(s) ? <Pill tone="ok">En ligne</Pill> : <Pill tone="neutre">Vide</Pill>}</header>
-      <div className="grid gap-6 p-5 sm:grid-cols-[13rem_1fr] md:p-7">
+      <div className={`grid gap-6 p-5 md:p-7 ${k === "desktop" ? "" : "sm:grid-cols-[13rem_1fr]"}`}>
         <div><Preview s={s} ratio={me.ratio} refv={v} /><p className="mt-2 text-sm text-pierre">{me.advice}</p></div>
         <div className="space-y-6">
           <div>{clip && <p className="mb-3 text-[.9375rem]"><span className="font-medium [overflow-wrap:anywhere]">{clip.name || "Vidéo"}</span><span className="block text-sm text-pierre">{clip.width} × {clip.height} · {Math.round(clip.duration)} s · {mo(clip.bytes)}</span></p>}
             <div className="flex flex-wrap gap-2">{pick("video/mp4,video/webm,video/quicktime", prog !== null ? `Envoi ${prog} %` : s.video ? "Remplacer la vidéo" : "Ajouter une vidéo", send, true)}{s.video && <button type="button" className="abtn abtn-d" disabled={prog !== null || busy} onClick={() => set({ ...s, video: null })}>Supprimer</button>}</div>
             {prog !== null && <progress className="mt-3 h-1.5 w-full accent-noir" max={100} value={prog} aria-label="Envoi de la vidéo" />}<p className="mt-2 text-sm text-pierre">MP4 de 45 Mo au plus. Le son n&apos;est pas diffusé.</p></div>
           {filled(s) && <fieldset className="space-y-3"><legend className="mb-1 font-medium">Cadrage</legend>{slide("Horizontal", "fx", "Gauche", "Droite")}{slide("Vertical", "fy", "Haut", "Bas")}{s.video && <button type="button" className="abtn" disabled={busy} onClick={turn}>Redresser d&apos;un quart de tour</button>}</fieldset>}
-          <div><p className="font-medium">Image de secours</p><p className="mb-3 text-sm text-pierre">Montrée avant la vidéo, ou si le téléphone bloque la lecture.</p><div className="flex items-center gap-4"><span className="grid h-20 w-16 flex-none place-items-center overflow-hidden rounded border border-trait bg-ivoire text-pierre">{s.poster ? <img src={src(s.poster, 320)} alt="Image de secours" className="h-full w-full object-cover" /> : <Icon name="image" />}</span><div className="flex flex-wrap gap-2">{pick("image/*", s.poster ? "Changer" : "Choisir", async (f) => { setBusy(true); const id = await sendImage(f, "Couverture de la boutique"); setBusy(false); if (id) set({ ...s, poster: id }); })}{s.video && <button type="button" className="abtn" disabled={busy} onClick={grab}>{busy ? "Un instant…" : "Utiliser l'instant affiché"}</button>}{s.poster && <button type="button" className="abtn" onClick={() => set({ ...s, poster: null })}>Retirer</button>}</div></div></div>
+          <div><p className="font-medium">Image de secours</p><p className="mb-3 text-sm text-pierre">Montrée avant la vidéo, ou si le téléphone bloque la lecture.</p><div className="flex items-center gap-4"><span className="grid h-20 w-20 flex-none place-items-center overflow-hidden rounded border border-trait bg-ivoire text-pierre">{s.poster ? <img src={src(s.poster, 320)} alt="Image de secours" className="h-full w-full object-cover" /> : <Icon name="image" />}</span><div className="flex flex-wrap gap-2">{pick("image/*", s.poster ? "Changer" : "Choisir", async (f) => { setBusy(true); const id = await sendImage(f, "Couverture de la boutique"); setBusy(false); if (id) set({ ...s, poster: id }); })}{s.video && <button type="button" className="abtn" disabled={busy} onClick={grab}>{busy ? "Un instant…" : "Utiliser l'instant affiché"}</button>}{s.poster && <button type="button" className="abtn" onClick={() => set({ ...s, poster: null })}>Retirer</button>}</div></div></div>
         </div>
       </div>
     </Panel>
@@ -78,7 +77,7 @@ function Screen({ device, version, v, title }: { device: Device; version: string
   useEffect(() => { const o = new ResizeObserver(([e]) => setK(Math.min(1, e.contentRect.width / w))); o.observe(box.current!); return () => o.disconnect(); }, [w]);
   return <figure><figcaption className="mb-2 font-medium">{title}</figcaption><div ref={box} className={device === "mobile" ? "mx-auto max-w-[20rem]" : ""}><div className={`overflow-hidden border border-noir bg-noir ${device === "mobile" ? "rounded-[1.75rem] border-8" : "rounded-lg border-4"}`} style={{ height: h * k + (device === "mobile" ? 16 : 8) }}>{k > 0 && <iframe key={v} title={`${title}, ${device === "desktop" ? "ordinateur" : "téléphone"}`} src={`/admin/apercu/couverture?version=${version}`} style={{ width: w, height: h, transform: `scale(${(w * k - (device === "mobile" ? 16 : 8)) / w})`, transformOrigin: "0 0", border: 0 }} />}</div></div></figure>;
 }
-export function CoverEditor({ live, initial, hasDraft, hasPrevious, clips, heroId }: { live: Cover; initial: Cover; hasDraft: boolean; hasPrevious: boolean; clips: Clip[]; heroId: string | null }) {
+export function CoverEditor({ live, initial, hasDraft, hasPrevious, clips}: { live: Cover; initial: Cover; hasDraft: boolean; hasPrevious: boolean; clips: Clip[] }) {
   const [c, setC] = useState(initial), [more, setMore] = useState<Clip[]>([]), [device, setDevice] = useState<Device>("desktop"), [ver, setVer] = useState(0), [saved, setSaved] = useState(true), [busy, start] = useTransition(), t = useRef<ReturnType<typeof setTimeout>>(undefined), last = useRef(initial), router = useRouter();
   const seed = JSON.stringify(initial);
   useEffect(() => { const x = JSON.parse(seed) as Cover; if (JSON.stringify(last.current) !== seed && saved) { last.current = x; setC(x); setVer((n) => n + 1); } /* le serveur a changé de version */ }, [seed]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -96,7 +95,7 @@ export function CoverEditor({ live, initial, hasDraft, hasPrevious, clips, heroI
       <Panel title="Vérifier avant de publier" aside={<div role="group" aria-label="Appareil" className="flex gap-1 rounded-lg border border-trait p-1">{(["desktop", "mobile"] as const).map((d) => <button type="button" key={d} aria-pressed={device === d} onClick={() => setDevice(d)} className="flex min-h-10 items-center gap-2 rounded-md px-4 text-[.9375rem] aria-pressed:bg-noir aria-pressed:text-ivoire"><Icon name={ME[d].icon} />{d === "desktop" ? "Ordinateur" : "Téléphone"}</button>)}</div>}>
         <div className={`grid gap-6 ${dirty ? "lg:grid-cols-2" : ""}`}><Screen device={device} version="en-ligne" v={dirty ? 0 : ver} title="Actuellement en ligne" />{dirty && <Screen device={device} version="brouillon" v={ver} title="Nouvelle version" />}</div>
       </Panel>
-      {heroId && <Info>Le titre, le texte et les boutons de la couverture se modifient dans <Link className="underline" href={`/admin/sections/${heroId}`}>Sections, Grande bannière</Link>.</Info>}
+      <Info>La couverture ne porte ni texte ni bouton : la vidéo occupe toute la place. Le lien ou le titre se gèrent dans les sections suivantes.</Info>
     </div>
   );
 }

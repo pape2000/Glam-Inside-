@@ -11,6 +11,15 @@ export const setStatus = async (id: number, to: OrderStatus): Promise<Result> =>
   await changeStatus(Number(id), to, a.name); await logActivity(a, "statut", "commande", id, ORDER_STATUS[to]);
   return `Commande n° ${id} : ${ORDER_STATUS[to].toLowerCase()}.`;
 });
+/** « Marquer comme livrée » : frais éventuels, livraison, puis encaissement si le propriétaire l'a confirmé. */
+export const deliverOrder = async (id: number, fee: number | null, cash: boolean): Promise<Result> => act(async (a) => {
+  const oid = Number(id), [o] = await sql`select status, payment_status, payment_method, shipping_pending from orders where id = ${oid}`; if (!o) throw new ShopError("Commande introuvable.");
+  if (o.status === "delivered") throw new ShopError("Cette commande est déjà livrée."); if (["cancelled", "refunded"].includes(o.status)) throw new ShopError("Cette commande est close.");
+  if (o.shipping_pending) { if (fee === null || !Number.isSafeInteger(fee) || fee < 0 || fee > 1e7) throw new ShopError("Indiquez les frais de livraison convenus."); await setShipping(oid, fee, a.name); }
+  await changeStatus(oid, "delivered", a.name);
+  if (cash && o.payment_status !== "paid") { const [t] = await sql`select total from orders where id = ${oid}`; await confirmPayment({ orderId: oid, provider: o.payment_method, amount: t.total, ref: null, by: a.name }); }
+  await logActivity(a, "statut", "commande", oid, "Livrée"); return `Commande n° ${oid} livrée.${cash ? " Paiement enregistré." : ""}`;
+});
 export const receivePayment = async (id: number): Promise<Result> => act(async (a) => {
   const [o] = await sql`select total, payment_method, status from orders where id = ${Number(id)}`;
   if (!o) throw new ShopError("Commande introuvable.");

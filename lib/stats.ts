@@ -17,10 +17,10 @@ export function parseRange(sp: Record<string, string | undefined>, now = new Dat
 const SOLD = () => sql`status in ('confirmed','preparing','shipped','delivered')`;
 async function totals(from: Date, to: Date) {
   const [o] = await sql`select count(*)::int orders, coalesce(sum(total) filter (where ${SOLD()}), 0)::int revenue, count(*) filter (where ${SOLD()})::int sold,
-    count(*) filter (where status = 'pending')::int pending, count(*) filter (where status = 'confirmed')::int confirmed, count(*) filter (where status = 'delivered')::int delivered, count(*) filter (where status = 'cancelled')::int cancelled
+    count(*) filter (where status in ('pending','confirmed','preparing','shipped'))::int todo, coalesce((select sum(i.quantity) from order_items i join orders x on x.id = i.order_id where x.created_at >= ${from} and x.created_at < ${to} and x.status in ('confirmed','preparing','shipped','delivered')), 0)::int pieces
     from orders where created_at >= ${from} and created_at < ${to}`;
   const [v] = await sql`select count(*)::int visits, count(distinct visitor_id)::int visitors, count(*) filter (where exists (select 1 from analytics_events e where e.visit_id = v.id and e.type = 'order_placed'))::int buying from visits v where started_at >= ${from} and started_at < ${to}`;
-  return { orders: o.orders, revenue: o.revenue, sold: o.sold, pending: o.pending, confirmed: o.confirmed, delivered: o.delivered, cancelled: o.cancelled, visits: v.visits, visitors: v.visitors, buying: v.buying, conversion: v.visits ? v.buying / v.visits : null, basket: o.sold ? Math.round(o.revenue / o.sold) : null };
+  return { orders: o.orders, revenue: o.revenue, sold: o.sold, todo: o.todo, pieces: o.pieces, visits: v.visits, visitors: v.visitors, buying: v.buying, conversion: v.visits ? v.buying / v.visits : null };
 }
 export type Totals = Awaited<ReturnType<typeof totals>>;
 export type Point = { t: string; revenue: number; orders: number; visitors: number };

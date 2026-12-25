@@ -32,28 +32,30 @@ function Head({ c, wa }: { c: C; wa: string }) {
     </div>
   );
 }
-/** Grille régulière, ou composition éditoriale : une grande pièce et quatre petites. Aucun défilement horizontal. */
+/** Trois compositions, sans aucun défilement horizontal : grille, éditoriale (une grande pièce et quatre petites), vitrine (texte à gauche, pièces décalées à droite). */
 const Row = ({ items, c, wa }: { items: Card[]; c: C; wa: string }) => {
+  if (c.layout === "vitrine" && items.length >= 2) return (
+    <Shell c={c}><div className="wrap grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.75fr)] lg:gap-20">
+      <div className="lg:sticky lg:top-36 lg:self-start"><span aria-hidden="true" className="mb-7 block h-px w-14 bg-or" /><h2 className="t2">{c.title}</h2>{c.text && <p className="mt-5 max-w-sm text-lg opacity-80">{c.text}</p>}{c.button && <Go to={c.link} wa={wa} className="btn btn-trait mt-9">{c.button}</Go>}</div>
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-10 md:gap-x-8 md:gap-y-14">{items.slice(0, items.length - (items.length % 2)).map((p, i) => <li key={p.id} className={i % 2 ? "md:translate-y-16" : ""}><ProductCard p={p} sizes="(min-width: 1024px) 28vw, 46vw" /></li>)}</ul>
+      <div aria-hidden="true" className="hidden md:block lg:col-span-2" />
+    </div></Shell>
+  );
   const big = c.layout === "editoriale" && items.length >= 5;
   return (
     <Shell c={c}><div className="wrap"><Head c={c} wa={wa} />
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-4 md:gap-x-6 md:gap-y-14">{(big ? items.slice(0, 5) : items).map((p, i) => (
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-4 md:gap-x-6 md:gap-y-12">{(big ? items.slice(0, 5) : items).map((p, i) => (
         <li key={p.id} className={big && i === 0 ? "col-span-2 md:row-span-2" : ""}><ProductCard p={p} large={big && i === 0} sizes={big && i === 0 ? "(min-width: 768px) 46vw, 92vw" : "(min-width: 768px) 22vw, 46vw"} /></li>
       ))}</ul></div>
     </Shell>
   );
 };
 
-/** Couverture vidéo. Ordinateur : grand cadre vertical à droite. Téléphone : vidéo pleine largeur, texte dessous. */
-function CoverHero({ c, cover, wa, brand, className = "" }: { c: C; cover: Cover; wa: string; brand: string; className?: string }) {
+/** Couverture vidéo : elle occupe toute la zone, bord à bord, sans texte ni bouton commercial. Le titre reste lu par les moteurs et les lecteurs d'écran. */
+function CoverHero({ c, cover, brand, className = "" }: { c: C; cover: Cover; brand: string; className?: string }) {
   return (
-    <section className={`sombre relative bg-noir text-ivoire md:grid md:grid-cols-[minmax(0,1fr)_auto] ${className}`}>
-      <div className="relative h-[min(calc(100svh-23.25rem),150vw)] min-h-80 md:order-2 md:h-[clamp(32rem,calc(100svh-7.35rem),64rem)] md:w-[min(50vw,calc(clamp(32rem,100svh-7.35rem,64rem)*.8))]"><CoverVideo cover={cover} label={`${brand}, couverture`} /></div>
-      <div className="flex flex-col justify-center px-[clamp(1.25rem,4vw,4rem)] py-6 md:py-16 lg:pl-[max(4rem,calc((100vw-88rem)/2+4rem))] lg:pr-16">
-        <h1 className="t1 max-w-[11ch] max-md:!text-[2.5rem] [animation:entree_.9s_var(--ease-luxe)_both]">{c.title}</h1>
-        {c.text && <p className="mt-4 max-w-md text-ivoire/80 md:mt-7 md:text-lg">{c.text}</p>}
-        <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-4 md:mt-10">{c.button && <Go to={c.link} wa={wa} className="btn btn-noir">{c.button}</Go>}{c.button2 && <Go to={c.link2} wa={wa} className="lien">{c.button2}</Go>}</div>
-      </div>
+    <section aria-label="Couverture" className={`relative h-[min(calc(100svh-var(--haut)),calc(100vw*1216/656))] min-h-96 w-full bg-noir md:h-[min(calc(100svh-var(--haut)),56.25vw)] ${className}`}>
+      <h1 className="sr-only">{brand}{c.title ? ` : ${c.title}` : ""}</h1><CoverVideo cover={cover} label={`${brand}, couverture`} />
     </section>
   );
 }
@@ -73,9 +75,9 @@ function Hero({ c, items, wa }: { c: C; items: Card[]; wa: string }) {
     </Shell>
   );
   const [a, b, d] = items;
-  const Piece = ({ p, className, sizes, ratio, first }: { p: Card; className: string; sizes: string; ratio: string; first?: boolean }) => (
+  const Piece = ({ p, className, sizes, first }: { p: Card; className: string; sizes: string; first?: boolean }) => (
     <Link href={`/produit/${p.slug}`} className={`carte group block ${className}`}>
-      <div className={`photo ${first ? "cadre" : "cadre-s"} ${ratio}`}><Img id={p.image_id} alt={p.name} sizes={sizes} priority className="zoom" /></div>
+      <div className={`photo ${first ? "cadre" : "cadre-s"} aspect-square`}><Img framed id={p.image_id} alt={p.name} sizes={sizes} priority className="zoom" /></div>
       <p className="mt-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5"><span className="nom group-hover:text-or-fonce">{p.name}</span><Price price={p.price} className="text-sm" /></p>
     </Link>
   );
@@ -84,29 +86,41 @@ function Hero({ c, items, wa }: { c: C; items: Card[]; wa: string }) {
       <div className="wrap grid items-center gap-12 py-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.12fr)] lg:gap-16 lg:py-14" style={{ minHeight: `min(calc(${c.height ?? 85}svh - 4.75rem), 56rem)` }}>
         <div className="max-w-2xl">{text}</div>
         {a && <div className={`grid items-end gap-4 sm:gap-6 ${b ? "grid-cols-[1.7fr_1fr]" : ""}`}>
-          <Piece p={a} first className={d ? "row-span-2" : ""} sizes="(min-width: 1024px) 32vw, 60vw" ratio={d ? "aspect-[4/5.4]" : "aspect-[4/5]"} />
-          {b && <Piece p={b} className="" sizes="(min-width: 1024px) 19vw, 36vw" ratio="aspect-[4/4.6]" />}{d && <Piece p={d} className="" sizes="(min-width: 1024px) 19vw, 36vw" ratio="aspect-[4/4.6]" />}
+          <Piece p={a} first className={d ? "row-span-2" : ""} sizes="(min-width: 1024px) 32vw, 60vw" />
+          {b && <Piece p={b} className="" sizes="(min-width: 1024px) 19vw, 36vw" />}{d && <Piece p={d} className="" sizes="(min-width: 1024px) 19vw, 36vw" />}
         </div>}
       </div>
     </Shell>
   );
 }
+/** Une porte d'entrée vers un univers : la photo d'un côté, le nom de l'autre, jamais superposés. */
+function Tile({ k, shape, className, dark }: { k: Category; shape: "grand" | "large" | "simple"; className: string; dark: boolean }) {
+  const big = shape !== "simple", area = k.image_clear
+    ? shape === "large" ? "bottom-0 left-[38%] top-0 p-[2.5%]" : shape === "grand" ? "inset-x-0 bottom-[15%] top-[2%]" : "inset-x-0 bottom-[24%] top-[3%]"
+    : shape === "large" ? "inset-y-0 right-0 w-[52%]" : shape === "grand" ? "inset-x-0 bottom-[7.5rem] top-0" : "inset-x-0 bottom-[6.75rem] top-0 lg:bottom-[5.5rem]";
+  return (
+    <Link href={`/collections/${k.slug}`} className={`carte photo cadre-s group flex flex-col text-noir ${!dark ? "[--photo:#f5f2eb]" : ""} ${className}`}>
+      <span className={`absolute overflow-hidden ${area}`}><Img framed={k.image_clear} id={k.image_id} alt="" sizes={big ? "(min-width: 1024px) 40vw, 92vw" : "(min-width: 1024px) 18vw, 46vw"} className={`zoom ${k.image_clear ? "!object-contain" : ""}`} /></span>
+      <span className={`relative mt-auto flex items-end justify-between gap-3 ${shape === "grand" ? "p-5 md:p-9" : shape === "large" ? "p-5 md:p-8" : "min-h-[6.75rem] p-4 lg:min-h-[5.5rem] md:px-5"}`}>
+        <span className={shape === "large" ? "max-w-[46%]" : ""}><span className={`block ${big ? "t2" : "t3 !text-[1.3rem] lg:!text-[1.5rem]"}`}>{k.name}</span><span className="mt-1 block text-sm text-pierre">{k.count} pièce{k.count > 1 ? "s" : ""}</span></span>
+        {shape === "grand" && <span className="mb-1 grid size-11 flex-none place-items-center rounded-full border border-current/25 transition-colors duration-300 group-hover:border-noir group-hover:bg-noir group-hover:text-white"><Icon name="chevron" className="size-4" /></span>}
+      </span>
+    </Link>
+  );
+}
+/** Les univers : une grande pièce, une large, puis les suivantes. */
 function Univers({ c, cats, wa }: { c: C; cats: Category[]; wa: string }) {
-  // La première tuile, plus grande, porte l'univers principal ; les autres suivent en grille.
+  const dark = c.theme === "noir" || c.theme === "nuit", [a, b, ...rest] = cats, mosaic = cats.length === 4 || cats.length === 5;
   return (
     <Shell c={c}><div className="wrap"><Head c={c} wa={wa} />
-      <ul className="grid auto-rows-[minmax(13rem,20vw)] grid-cols-2 gap-4 md:grid-cols-4 md:gap-6">
-        {cats.map((k, i) => (
-          <li key={k.id} className={i === 0 ? "col-span-2 row-span-2" : cats.length % 4 === 2 && i === 1 ? "col-span-2" : ""}>
-            <Link href={`/collections/${k.slug}`} className={`carte group relative isolate block h-full overflow-hidden bg-noir text-ivoire ${i === 0 ? "cadre" : "cadre-s"}`}>
-              <Img id={k.image_id} alt="" sizes={i === 0 ? "(min-width: 768px) 48vw, 100vw" : "(min-width: 768px) 24vw, 48vw"} className="zoom absolute inset-0 -z-10 h-full w-full object-cover" />
-              <span className="absolute inset-0 -z-10 bg-linear-to-t from-noir/85 via-noir/20 to-transparent" />
-              <span className={`absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 ${i === 0 ? "p-7 md:p-10" : "p-4 md:p-6"}`}><span className={i === 0 ? "t2" : "t3"}>{k.name}</span><Icon name="chevron" className="mb-1.5 size-5 flex-none transition-transform duration-500 group-hover:translate-x-1" /></span>
-            </Link>
-          </li>
-        ))}
-      </ul></div>
-    </Shell>
+      {mosaic ? (
+        <div className="grid gap-3 md:gap-5 lg:grid-cols-[5fr_7fr]">
+          <Tile k={a} dark={dark} shape="grand" className="aspect-[4/4.5] lg:aspect-auto lg:min-h-[38rem]" />
+          <div className="grid gap-3 md:gap-5"><Tile k={b} dark={dark} shape="large" className="aspect-[16/10] sm:aspect-[2.2/1]" />
+            <div className={`grid grid-cols-2 gap-3 md:gap-5 ${rest.length === 3 ? "sm:grid-cols-3" : ""}`}>{rest.map((k, i) => <Tile key={k.id} k={k} dark={dark} shape="simple" className={rest.length === 3 && i === 2 ? "max-sm:col-span-2 max-sm:aspect-[5/4] sm:aspect-[4/5]" : "aspect-[4/5]"} />)}</div></div>
+        </div>
+      ) : <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5">{cats.map((k) => <Tile key={k.id} k={k} dark={dark} shape="simple" className="aspect-[4/5]" />)}</div>}
+    </div></Shell>
   );
 }
 function Editorial({ c, item, wa, brand }: { c: C; item?: Card; wa: string; brand?: boolean }) {
@@ -114,7 +128,7 @@ function Editorial({ c, item, wa, brand }: { c: C; item?: Card; wa: string; bran
   const right = brand || c.side === "droite";
   return (
     <Shell c={c}><div className={`wrap grid items-center gap-10 lg:gap-20 ${pic ? (right ? "lg:grid-cols-[1.1fr_1fr]" : "lg:grid-cols-[1fr_1.1fr]") : ""}`}>
-      {pic && <div className={`photo cadre vis aspect-[4/4.6] ${right ? "lg:order-2" : ""}`}><Img id={pic} alt={c.image ? c.title : item!.name} sizes="(min-width: 1024px) 45vw, 100vw" /></div>}
+      {pic && <div className={`photo cadre vis aspect-square ${right ? "lg:order-2" : ""}`}><Img framed={!c.image} id={pic} alt={c.image ? c.title : item!.name} sizes="(min-width: 1024px) 45vw, 100vw" /></div>}
       <div className="max-w-xl"><h2 className="t2">{c.title}</h2><div className="mt-6 space-y-4 text-lg opacity-85"><Paras text={c.text ?? ""} /></div>{c.button && <Go to={c.link} wa={wa} className="btn btn-noir mt-10">{c.button}</Go>}</div>
     </div></Shell>
   );
@@ -130,8 +144,11 @@ export async function sectionItems(s: Section, seen: number[] = []): Promise<Car
 }
 /** Page d'accueil complète, sections résolues dans l'ordre. */
 export async function RenderHome({ sections, preview }: { sections: Section[]; preview?: boolean }) {
-  const out: { s: Section; items: Card[] }[] = [], seen: number[] = [];
-  for (const s of sections) { const items = await sectionItems(s, [...seen]); seen.push(...items.map((p) => p.id)); out.push({ s, items }); }
+  const out: { s: Section; items: Card[] }[] = [], ready = new Map<string, Card[]>();
+  // Le classement des ventes et les choix faits à la main sont réservés d'abord : les autres rangées montrent autre chose.
+  for (const s of sections) if (s.type === "bestsellers" || (s.content as C).products?.length) ready.set(String(s.id), await sectionItems(s));
+  const seen = [...ready.values()].flat().map((p) => p.id);
+  for (const s of sections) { const items = ready.get(String(s.id)) ?? await sectionItems(s, [...seen]); seen.push(...items.map((p) => p.id)); out.push({ s, items }); }
   return <>{out.map(({ s, items }) => <div key={s.id} id={preview ? `s-${s.id}` : undefined}><RenderSection s={s} items={items} preview={preview} /></div>)}</>;
 }
 export async function RenderSection({ s, items: given, preview, cover }: { s: Section; items?: Card[]; preview?: boolean; cover?: Cover }) {
@@ -140,10 +157,10 @@ export async function RenderSection({ s, items: given, preview, cover }: { s: Se
   switch (s.type) {
     case "hero": {
       const cv = cover ?? site.cover ?? NO_COVER, d = cv.enabled && !c.image && filled(cv.desktop), m = cv.enabled && !c.image && filled(cv.mobile), name = site.brand.name;
-      if (d && m) return <CoverHero c={c} wa={wa} cover={cv} brand={name} />;
+      if (d && m) return <CoverHero c={c} cover={cv} brand={name} />;
       const plain = <Hero c={c} wa={wa} items={c.products?.length && !c.image ? await pickProducts({ ids: c.products.slice(0, 3) }) : []} />;
       // Un seul appareil a sa vidéo : l'autre garde la bannière aux produits.
-      return d ? <><CoverHero c={c} wa={wa} cover={cv} brand={name} className="max-md:hidden" /><div className="md:hidden">{plain}</div></> : m ? <><CoverHero c={c} wa={wa} cover={cv} brand={name} className="md:!hidden" /><div className="max-md:hidden">{plain}</div></> : plain;
+      return d ? <><CoverHero c={c} cover={cv} brand={name} className="max-md:hidden" /><div className="md:hidden">{plain}</div></> : m ? <><CoverHero c={c} cover={cv} brand={name} className="md:!hidden" /><div className="max-md:hidden">{plain}</div></> : plain;
     }
     case "carousel": return c.slides?.length ? <Shell c={c} flush><Carousel slides={c.slides} height={c.height ?? 75} wa={wa} /></Shell> : none("ajoutez au moins une vue.");
     case "products": case "new": case "bestsellers": case "promotions": case "featured": {

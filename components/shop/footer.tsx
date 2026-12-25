@@ -10,15 +10,15 @@ export function Footer({ s, cats }: { s: SiteSettings; cats: Category[] }) {
   const { brand, contact } = s;
   return (
     <footer className="no-print sombre bg-noir text-ivoire">
-      <div className="wrap grid gap-14 py-16 lg:grid-cols-[1.15fr_2fr] lg:gap-24 lg:py-24">
+      <div className="wrap grid gap-14 py-14 lg:grid-cols-[1.15fr_2fr] lg:gap-24 lg:py-20">
         <div>
-          <img src={brand.logo ? `/media/${brand.logo}/320` : "/brand/logo.png"} alt={brand.name} width={279} height={311} loading="lazy" className="h-44 w-auto object-contain" />
-          {brand.about && <p className="mt-8 max-w-sm text-ivoire/85">{brand.about}</p>}
-          {s.socials.length > 0 && <ul className="mt-8 flex flex-wrap gap-3">{s.socials.map((x) => <li key={x.id}><a href={x.url} target="_blank" rel="noopener noreferrer" aria-label={x.name} title={x.name} className="grid size-12 place-items-center rounded-md rounded-tl-2xl rounded-br-2xl border border-or/60 text-or-clair transition-colors hover:bg-or-clair hover:text-noir"><SocialIcon name={x.icon} /></a></li>)}</ul>}
+          <img src={brand.logo ? `/media/${brand.logo}/320` : "/brand/logo.png"} alt={brand.name} width={279} height={311} loading="lazy" className="h-[5.5rem] w-auto object-contain object-left" />
+          {brand.about && <p className="mt-6 max-w-sm text-ivoire/85">{brand.about}</p>}
+          {s.socials.length > 0 && <ul className="mt-8 flex flex-wrap gap-3">{s.socials.map((x) => <li key={x.id}><a href={x.url} target="_blank" rel="noopener noreferrer" aria-label={x.name} title={x.name} className="grid size-11 place-items-center rounded-full bg-white text-noir transition-transform duration-300 hover:-translate-y-0.5"><SocialIcon name={x.icon} className="size-5" /></a></li>)}</ul>}
           {s.visitors.publicDisplay && <div className="mt-8 text-ivoire/85"><Live /></div>}
         </div>
         <div className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-3">
-          <nav aria-label="Collections"><H>Collections</H><ul className="mt-4">{cats.map((c) => <A key={c.id} href={`/collections/${c.slug}`}>{c.name}</A>)}<A href="/promotions">Promotions</A></ul></nav>
+          <nav aria-label="Collections"><H>Collections</H><ul className="mt-4">{cats.map((c) => <A key={c.id} href={`/collections/${c.slug}`}>{c.name}</A>)}<A href="/promotions">Sélection précieuse</A></ul></nav>
           <nav aria-label="Informations"><H>Votre commande</H><ul className="mt-4">{Object.entries(s.pages).map(([k, p]) => <A key={k} href={`/infos/${k}`}>{p.title}</A>)}<A href="/panier">Votre panier</A></ul></nav>
           <div className="col-span-2 md:col-span-1"><H>Nous joindre</H>
             <address className="mt-4 not-italic">

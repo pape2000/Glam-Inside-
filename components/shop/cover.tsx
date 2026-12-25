@@ -31,15 +31,15 @@ export function CoverVideo({ cover, label }: { cover: Cover; label: string }) {
     io.observe(el); return () => io.disconnect();
   }, [wanted, s?.video]);
   const toggle = () => { const el = v.current; if (!el) { paused.current = false; setWanted(true); } else if (el.paused) { paused.current = false; el.play().catch(() => {}); } else { paused.current = true; el.pause(); } };
-  const W = [640, 1080], set = (id: string) => W.map((w) => `${src(id, w)} ${w}w`).join(", "), first = mobile.poster ?? desktop.poster;
+  const W = [640, 1080, 1600], set = (id: string) => W.map((w) => `${src(id, w)} ${w}w`).join(", "), first = mobile.poster ?? desktop.poster;
   return (
     <div className="absolute inset-0 overflow-hidden bg-noir [container-type:size]">
       {first && <picture>
-        {desktop.poster && <source media={WIDE} srcSet={set(desktop.poster)} sizes="50vw" />}
+        {desktop.poster && <source media={WIDE} srcSet={set(desktop.poster)} sizes="100vw" />}
         <img src={src(first, 640)} srcSet={set(first)} sizes="100vw" alt={label} fetchPriority="high" decoding="sync" className="absolute inset-0 h-full w-full object-cover object-(--m) md:object-(--d)" style={{ "--m": `${mobile.fx}% ${mobile.fy}%`, "--d": `${desktop.fx}% ${desktop.fy}%` } as CSSProperties} />
       </picture>}
       {wanted && s?.video && <video key={s.video} ref={v} src={`/video/${s.video}`} muted loop playsInline autoPlay preload="auto" aria-hidden="true" tabIndex={-1} disablePictureInPicture data-device={device} onPlaying={() => setPlaying(true)} onPause={() => setPlaying(false)} style={fill(s)} className="[animation:voile_.8s_both]" />}
-      {s?.video && <button type="button" onClick={toggle} aria-label={playing ? "Mettre la vidéo en pause" : "Lire la vidéo"} className="absolute bottom-4 right-4 grid size-11 place-items-center rounded-full bg-noir/55 text-white backdrop-blur-sm transition-colors hover:bg-noir"><Icon name={playing ? "pause" : "play"} className="size-4" /></button>}
+      {s?.video && <button type="button" onClick={toggle} aria-label={playing ? "Mettre la vidéo en pause" : "Lire la vidéo"} className="absolute bottom-2 right-2 grid size-11 place-items-center text-white opacity-45 drop-shadow transition-opacity hover:opacity-100 focus-visible:opacity-100"><Icon name={playing ? "pause" : "play"} className="size-3.5" /></button>}
     </div>
   );
 }

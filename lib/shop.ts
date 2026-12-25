@@ -10,8 +10,9 @@ export type Card = {
   id: number; slug: string; name: string; kind: string; price: number; compare_at: number | null; available: boolean;
   image_id: string | null; image2_id: string | null; category_ids: number[]; tags: Tag[]; variant_count: number;
 };
-export type Category = { id: number; parent_id: number | null; name: string; slug: string; description: string; image_id: string | null; count: number; children: Category[] };
-export type Variant = { id: number; name: string; price: number | null; stock: number | null };
+export type Category = { id: number; parent_id: number | null; name: string; slug: string; description: string; image_id: string | null; image_clear: boolean; count: number; children: Category[] };
+export type VariantOption = { typeId: number; type: string; display: string; id: number; name: string; color: string | null };
+export type Variant = { id: number; name: string; price: number | null; stock: number | null; options: VariantOption[] };
 export type Product = Card & { description: string; features: Feature[]; stock: number | null; sku: string | null; images: { id: string; alt: string }[]; variants: Variant[]; related: Card[]; suggested: Card[]; crumbs: { name: string; slug: string }[] };
 
 const cached = <A extends unknown[], R>(name: string, fn: (...a: A) => Promise<R>) => unstable_cache(fn, [name, release], { tags: ["catalog"], revalidate: 300 });
@@ -45,11 +46,12 @@ async function withPromos<T extends Card>(cards: T[]): Promise<T[]> {
 
 export const getCategories = cached("categories", async (): Promise<Category[]> => {
   if (!dbReady) return [];
+  // Sans image choisie, on retient une photo nette sur fond clair uni : elle se cadre bien dans tous les formats.
   const rows = await sql<Omit<Category, "children">[]>`
-    select c.id, c.parent_id, c.name, c.slug, c.description,
-      coalesce(c.image_id, (select image_id from product_cards p where ${visible()} and c.id = any(p.category_ids) and image_id is not null order by available desc, featured desc, price desc limit 1)) image_id,
+    select k.*, coalesce((m.frame->>'c')::boolean, false) image_clear from (select c.id, c.parent_id, c.name, c.slug, c.description, c.position,
+      coalesce(c.image_id, (select p.image_id from product_cards p join media x on x.id = p.image_id where ${visible()} and c.id = any(p.category_ids) order by available desc, coalesce((x.frame->>'c')::boolean, false) desc, x.width >= 700 desc, featured desc, p.price desc, p.id limit 1)) image_id,
       (select count(*)::int from product_cards p where ${visible()} and c.id = any(p.category_ids)) as count
-    from categories c where c.active order by c.position, c.id`;
+    from categories c where c.active) k left join media m on m.id = k.image_id order by k.position, k.id`;
   const nodes = rows.map((r) => ({ ...r, children: [] as Category[] }));
   const by = new Map(nodes.map((n) => [n.id, n]));
   for (const n of nodes) if (n.parent_id) by.get(n.parent_id)?.children.push(n);
@@ -112,7 +114,7 @@ export const getProduct = cached("product", async (slug: string): Promise<Produc
   if (!p) return null;
   const [images, variants, crumbs, near] = await Promise.all([
     sql<{ id: string; alt: string }[]>`select m.id, m.alt from product_images i join media m on m.id = i.media_id where i.product_id = ${p.id} order by i.position`,
-    sql<Variant[]>`select id, name, price, stock from product_variants where product_id = ${p.id} and active order by position, id`,
+    sql<Variant[]>`select id, name, price, stock, coalesce((select jsonb_agg(jsonb_build_object('typeId', t.id, 'type', t.name, 'display', t.display, 'id', o.id, 'name', o.name, 'color', o.color, 'pos', o.position) order by t.position, t.id) from variant_values x join option_values o on o.id = x.value_id join option_types t on t.id = o.type_id where x.variant_id = v.id), '[]') as options from product_variants v where product_id = ${p.id} and active order by position, id`,
     sql<{ name: string; slug: string }[]>`select name, slug from categories where active and id = any(${p.category_ids}) order by parent_id nulls first, position limit 2`,
     sql<Card[]>`select ${cols()} from product_cards where ${visible()} and available and id <> ${p.id} and category_ids && ${p.category_ids}::bigint[]
       order by (select count(*) from unnest(category_ids) x where x = any(${p.category_ids}::bigint[])) desc, abs(price - ${p.price}), id limit 4`,

@@ -24,13 +24,14 @@ export default async function Page({ params }: P) {
       <div className="wrap grid gap-10 pb-24 pt-8 lg:grid-cols-[1.15fr_1fr] lg:gap-20">
         <Gallery images={p.images} name={p.name} />
         <div className="lg:sticky lg:top-28 lg:self-start">
+          {p.kind && <p className="mb-2 text-pierre">{p.kind}</p>}
           {p.tags.length > 0 && <div className="mb-4 flex gap-2">{p.tags.map((t) => <Badge key={t.id} tone={t.tone}>{t.name}</Badge>)}</div>}
           <h1 className="t2">{p.name}</h1>
           <Price price={p.price} compareAt={p.compare_at} className="mt-5 text-xl" />
           <p className="mt-2 text-sm">{p.available ? "En stock" : "Épuisé"}</p>
           <div className="mt-8"><AddToCart key={p.id} product={{ id: p.id, name: p.name, price: p.price, stock: p.stock, available: p.available }} variants={p.variants} /></div>
           {s.contact.whatsapp && <p className="mt-6"><a className="lien" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${s.contact.whatsapp}?text=${encodeURIComponent(`Bonjour, je souhaite un renseignement sur ${p.name} : ${url}`)}`}>Poser une question sur WhatsApp</a></p>}
-          {notes.length > 0 && <section className="mt-12 cadre-s bg-ivoire p-7 md:p-9"><h2 className="t3">Pyramide olfactive</h2><dl className="mt-5 divide-y divide-trait">{["Notes de tête", "Notes de cœur", "Notes de fond"].map((l) => notes.find((n) => n.label === l)).filter((n) => !!n).map((n) => <div key={n!.label} className="grid gap-1 py-4 sm:grid-cols-[8rem_1fr]"><dt className="font-(family-name:--font-italic) italic text-or-fonce">{n!.label.replace("Notes de ", "").replace(/^./, (c) => c.toUpperCase())}</dt><dd>{n!.value}</dd></div>)}</dl></section>}
+          {notes.length > 0 && <section className="mt-12 cadre-s bg-ivoire p-7 md:p-9"><h2 className="t3">Pyramide olfactive</h2><dl className="mt-5 divide-y divide-trait">{["Notes de tête", "Notes de cœur", "Notes de fond"].map((l) => notes.find((n) => n.label === l)).filter((n) => !!n).map((n) => <div key={n!.label} className="grid gap-1 py-4 sm:grid-cols-[8rem_1fr]"><dt className="font-display text-lg">{n!.label.replace("Notes de ", "").replace(/^./, (c) => c.toUpperCase())}</dt><dd>{n!.value}</dd></div>)}</dl></section>}
           {p.description && <section className="mt-12"><h2 className="t3">Description</h2><div className="mt-4 max-w-prose space-y-3 text-pierre">{p.description.split("\n").filter(Boolean).map((l, i) => <p key={i}>{l}</p>)}</div></section>}
           {rest.length > 0 && <section className="mt-12"><h2 className="t3">Caractéristiques</h2><dl className="mt-4 divide-y divide-trait border-y border-trait">{rest.map((f, i) => <div key={i} className="grid grid-cols-[10rem_1fr] gap-4 py-3"><dt className="text-pierre">{f.label}</dt><dd>{f.value}</dd></div>)}</dl></section>}
         </div>
