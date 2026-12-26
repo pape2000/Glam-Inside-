@@ -52,7 +52,7 @@ export const saveShipping = async (_: Result, f: FormData): Promise<Result> => a
 });
 export const saveNote = async (_: Result, f: FormData): Promise<Result> => act(async () => { await sql`update orders set admin_note = ${str(f, "note", 1000)} where id = ${int(f, "id", "Commande", { required: true })}`; return "Note enregistrée."; });
 export const resendMail = async (id: number): Promise<Result> => act(async (a) => {
-  const r = await resendOrder(Number(id)); if (!r.ok) throw new ShopError(r.error);
+  const r = await resendOrder(Number(id)); if (r.relais) { await logActivity(a, "e-mail renvoyé", "commande", id); return { relais: true }; } if (!r.ok) throw new ShopError(r.error);
   await logActivity(a, "e-mail renvoyé", "commande", id); return "E-mail envoyé.";
 });
 export const markContacted = async (id: string): Promise<Result> => act(async (a) => {

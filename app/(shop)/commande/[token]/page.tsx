@@ -5,6 +5,7 @@ import { sql, dbReady } from "@/lib/db";
 import { formatPrice, fullAddress } from "@/lib/pricing";
 import { ORDER_STATUS, PAYMENT_STATUS, type OrderStatus, type PaymentStatus } from "@/lib/order-status";
 import { getSettings } from "@/lib/settings";
+import { Courriel } from "@/components/shop/courriel";
 import { Purchase } from "@/components/shop/purchase";
 export const metadata: Metadata = { title: "Votre commande", robots: { index: false }, referrer: "no-referrer" };
 export const dynamic = "force-dynamic";
@@ -14,6 +15,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
   if (!dbReady || !/^[0-9a-f-]{36}$/.test(token)) notFound();
   const [o] = await sql`select * from orders where token = ${token}`; if (!o) notFound();
   const items = await sql`select name, variant_name, unit_price, quantity from order_items where order_id = ${o.id} order by id`, { contact } = await getSettings();
+  const [mail] = await sql`select 1 from order_emails where order_id = ${o.id} and status <> 'sent' and created_at > now() - interval '1 day'`;
   const at = STEPS.indexOf(o.status), off = o.status === "cancelled" || o.status === "refunded";
   const real = o.payment_status === "paid" || at >= 1;
   return (
@@ -26,6 +28,7 @@ export default async function Page({ params }: { params: Promise<{ token: string
         <section className="cadre-s h-fit bg-ivoire p-7"><h2 className="t3">Livraison</h2><p className="mt-3">{o.customer_name}<br />{fullAddress(o as never)}</p>{o.comment && <p className="mt-3"><span className="block text-sm text-pierre">Votre commentaire</span><span className="whitespace-pre-line break-words">{o.comment}</span></p>}{o.delivery_time && <p className="mt-3">Moment souhaité : {o.delivery_time}</p>}{o.zone_delay && <p className="mt-3 text-pierre">Délai : {o.zone_delay}</p>}<h2 className="t3 mt-8">Paiement</h2><p className="mt-3">{o.payment_method === "cod" ? "À la livraison" : "En ligne"} · {PAYMENT_STATUS[o.payment_status as PaymentStatus].toLowerCase()}</p></section>
       </div>
       <div className="no-print mt-14 flex flex-wrap items-center gap-6"><Link href="/collections" className="btn btn-noir">Continuer mes achats</Link>{contact.whatsapp && <a className="lien" href={`https://wa.me/${contact.whatsapp}?text=${encodeURIComponent(`Bonjour, au sujet de ma commande n° ${o.id}`)}`}>Une question sur cette commande</a>}</div>
+      {mail && <Courriel token={token} />}
       {real && !off && !o.purchase_tracked && <Purchase token={token} id={o.id} total={o.total} />}
     </div>
   );

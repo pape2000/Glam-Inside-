@@ -4,7 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 import { requireAdmin, type Admin } from "./auth";
 import { ShopError } from "./cart";
 
-export type Result = { ok?: string; error?: string; id?: string | number };
+export type Result = { ok?: string; error?: string; id?: string | number; relais?: boolean };
 /** Enveloppe commune : session exigée, erreurs lisibles, boutique rafraîchie immédiatement. */
 export async function act(fn: (a: Admin) => Promise<string | Result>): Promise<Result> {
   const admin = await requireAdmin();
