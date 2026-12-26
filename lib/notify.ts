@@ -23,7 +23,7 @@ async function compose(id: number, again: boolean) {
   const items = await relire(() => sql<MailItem[]>`select i.name, i.variant_name, i.quantity, i.unit_price, coalesce(i.media_id, (select media_id from product_images where product_id = i.product_id order by position limit 1)) media_id from order_items i where i.order_id = ${id} order by i.id`);
   const { brand, contact } = await relire(readSettings), code = o.promo_code && o.promotion_label === o.promo_code ? o.promo_code : null;
   const order = { ...o, promo_code: code, payment: PROVIDERS.find((p) => p.id === o.payment_method)?.label ?? o.payment_method, items } as unknown as MailOrder;
-  return { subject: mailSubject(order, again), email: contact.email, email_body: mailBody(order, { name: brand.name, logo: brand.logo, phone: contact.phone, email: contact.email, address: contact.address, url: siteUrl() }) };
+  return { subject: mailSubject(order, again), email: contact.email, email_body: mailBody(order, { name: brand.name, logo: brand.mark, phone: contact.phone, email: contact.email, address: contact.address, url: siteUrl() }) };
 }
 type Outcome = "sent" | "retry" | "failed" | "idle";
 /** EmailJS refuse les serveurs tant que le réglage du compte n'est pas activé. On le retient une heure pour passer aussitôt par le navigateur. */
