@@ -1,9 +1,12 @@
+import { after } from "next/server";
 import { requireAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";
+import { sweepMails } from "@/lib/notify";
 import { Sidebar, Toasts, type Nav } from "@/components/admin/client";
 import { logoutAction } from "../actions/auth";
 export default async function PanelLayout({ children }: { children: React.ReactNode }) {
   const admin = await requireAdmin(), [{ n }] = await sql`select count(*)::int n from orders where status = 'pending'`;
+  after(() => sweepMails());
   // Ordre imposé par le cahier des charges : ne pas modifier. Les sous-rubriques vivent dans leur page, jamais ici.
   const nav: Nav[] = [
     { href: "/admin", label: "Vue d'ensemble", icon: "grid" },

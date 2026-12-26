@@ -147,7 +147,7 @@ function Editorial({ c, item, wa, brand }: { c: C; item?: Card; wa: string; bran
   const right = brand || c.side === "droite";
   return (
     <Shell c={c}><div className={`wrap grid items-center gap-10 lg:gap-20 ${pic ? (right ? "lg:grid-cols-[1.1fr_1fr]" : "lg:grid-cols-[1fr_1.1fr]") : ""}`}>
-      {pic && <div data-rv="" className={`photo cadre aspect-square ${right ? "lg:order-2" : ""}`}><Img framed={!c.image} id={pic} alt={c.image ? c.title : item!.name} sizes="(min-width: 1024px) 45vw, 100vw" /></div>}
+      {pic && <div data-rv="" className={`photo cadre ${brand && c.image ? "aspect-[5/6]" : "aspect-square"} ${right ? "lg:order-2" : ""}`}><Img framed={!c.image} id={pic} alt={c.image ? c.title : item!.name} sizes="(min-width: 1024px) 45vw, 100vw" /></div>}
       <div data-rv="" className="max-w-xl"><h2 className="t2">{c.title}</h2><div className="mt-6 space-y-4 text-lg opacity-85"><Paras text={c.text ?? ""} /></div>{c.button && <Go to={c.link} wa={wa} className="btn btn-noir mt-10">{c.button}</Go>}</div>
     </div></Shell>
   );

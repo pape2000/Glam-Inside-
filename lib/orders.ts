@@ -1,10 +1,12 @@
 import "server-only";
 import { revalidateTag } from "next/cache";
+import { after } from "next/server";
 import { sql } from "./db";
 import { cartId, clearCartCookie, loadLines, priceCart, ShopError } from "./cart";
 import { formatPrice, phoneKey, type Zone } from "./pricing";
 import { availableProviders } from "./payments";
 import { NEXT_STATUS, ORDER_STATUS, type OrderStatus } from "./order-status";
+import { notifyOrder, sweepMails } from "./notify";
 import { siteUrl } from "./settings";
 
 export type CheckoutInput = { name: string; phone: string; address: string; comment: string; zoneId: number; payment: string; expectedTotal: number; visitId?: string };
@@ -51,11 +53,14 @@ export async function placeOrder(i: CheckoutInput): Promise<{ token: string; red
     }
     if (t.promo) await tx`update promotions set uses = uses + 1 where id = ${t.promo.id}`;
     await tx`insert into deliveries (order_id) values (${o.id})`;
+    await tx`insert into order_emails (order_id) values (${o.id})`;
     await tx`insert into order_events (order_id, kind, detail, actor) values (${o.id}, 'created', 'Commande passée sur la boutique', 'client')`;
     await tx`update carts set status = 'ordered', customer_name = ${i.name}, phone = ${i.phone}, recovery = case when recovery = 'contacted' then 'recovered' else recovery end, updated_at = now() where id = ${cart}`;
     if (i.visitId) await tx`insert into analytics_events (visit_id, type, path, order_id) select id, 'order_placed', '/commande', ${o.id} from visits where id = ${i.visitId}`;
     return { id: o.id, token: o.token, total: o.total, replay: false } as { id: number; token: string; total: number; replay: boolean };
   });
+  // La commande est enregistrée. L'e-mail part une fois la réponse rendue au client, qui n'attend rien.
+  if (!order.replay) after(async () => { await notifyOrder(order.id); await sweepMails(); });
   let redirect: string | null = null;
   if (provider.id !== "cod" && !order.replay) {
     try {

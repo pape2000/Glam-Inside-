@@ -8,16 +8,17 @@ import { Icon, src } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
 import { sql } from "@/lib/db";
 import { DELIVERY_STATUS, GROUPS, groupOf, NEXT_STATUS, PAYMENT_STATUS, type DeliveryStatus, type OrderStatus, type PaymentStatus } from "@/lib/order-status";
+import { mailReady, MAX } from "@/lib/notify";
 import { PROVIDERS } from "@/lib/payments";
 import { formatPrice, fullAddress, phoneKey } from "@/lib/pricing";
 import { siteUrl } from "@/lib/settings";
-import { receivePayment, saveDelivery, saveNote, saveShipping, setStatus } from "../../../actions/orders";
+import { receivePayment, resendMail, saveDelivery, saveNote, saveShipping, setStatus } from "../../../actions/orders";
 export const metadata: Metadata = { title: "Commande" };
 const VERB: Partial<Record<OrderStatus, string>> = { confirmed: "Confirmer au client", preparing: "Mettre en préparation", shipped: "Confier au livreur", cancelled: "Annuler la commande", refunded: "Enregistrer un remboursement" };
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin(); const id = Number((await params).id); if (!Number.isSafeInteger(id)) notFound();
   const [o] = await sql`select o.*, d.status dstatus, d.courier_name, d.courier_phone, d.note dnote from orders o left join deliveries d on d.order_id = o.id where o.id = ${id}`; if (!o) notFound();
-  const [items, events, payments] = await Promise.all([sql`select * from order_items where order_id = ${id} order by id`, sql`select * from order_events where order_id = ${id} order by id desc`, sql`select * from payments where order_id = ${id} order by id`]);
+  const [items, events, payments, [mail]] = await Promise.all([sql`select * from order_items where order_id = ${id} order by id`, sql`select * from order_events where order_id = ${id} order by id desc`, sql`select * from payments where order_id = ${id} order by id`, sql`select * from order_emails where order_id = ${id}`]);
   const s = o.status as OrderStatus, next = NEXT_STATUS[s].filter((x) => x !== "delivered" && (x !== "refunded" || o.payment_status === "paid")), g = groupOf(s), k = phoneKey(o.phone), wa = k.length === 9 ? `221${k}` : k, closed = ["cancelled", "refunded"].includes(s);
   const msg = `Bonjour ${o.customer_name.split(" ")[0]}, ici Glam’Inside au sujet de votre commande n° ${o.id} (${formatPrice(o.total)}). Suivi : ${siteUrl()}/commande/${o.token}`;
   return (
@@ -35,6 +36,10 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
       </div><div className="space-y-6">
         <Panel title="Client"><p className="font-medium">{o.customer_name}</p><p className="mt-1">{fullAddress(o as never)}</p>{o.comment && <p className="mt-3 flex items-start gap-2.5"><Icon name="edit" className="mt-0.5 size-5 flex-none text-or-fonce" /><span><span className="block text-sm text-pierre">Commentaire du client</span><span className="whitespace-pre-line break-words">{o.comment}</span></span></p>}{o.delivery_time && <p className="mt-3 flex items-start gap-2.5"><Icon name="clock" className="mt-0.5 size-5 flex-none text-or-fonce" /><span><span className="block text-sm text-pierre">Livraison souhaitée</span>{o.delivery_time}</span></p>}{o.instructions && <p className="mt-3 rounded-lg bg-ivoire px-4 py-3 text-[.9375rem]">{o.instructions}</p>}<div className="mt-5 flex flex-wrap gap-2"><a className="abtn" href={`tel:${o.phone.replace(/[^+\d]/g, "")}`}><Icon name="phone" />{o.phone}</a><a className="abtn" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`}>WhatsApp</a></div></Panel>
         <Panel title="Paiement" aside={<Pill tone={payTone[o.payment_status]}>{PAYMENT_STATUS[o.payment_status as PaymentStatus]}</Pill>}><p>{PROVIDERS.find((p) => p.id === o.payment_method)?.label ?? o.payment_method}</p>{payments.map((p) => <p key={p.id} className="mt-2 text-sm text-pierre">{formatPrice(p.amount)} · {PAYMENT_STATUS[p.status as PaymentStatus].toLowerCase()} · {p.confirmed_by ?? "en attente"} · {fmtDate(p.updated_at)}</p>)}{!closed && o.payment_status !== "paid" && <div className="mt-5"><Act run={receivePayment.bind(null, id)} className="abtn" title="Avez-vous reçu ce paiement ?" confirm={`Confirmez seulement si vous avez réellement encaissé ${formatPrice(o.total)}.`}><Icon name="check" />Paiement reçu</Act></div>}</Panel>
+        <Panel title="E-mail à l'équipe" aside={mail && <Pill tone={mail.status === "sent" ? "ok" : mail.status === "failed" ? "alerte" : "attente"}>{mail.status === "sent" ? "Envoyé" : mail.status === "failed" ? "Non envoyé" : "En attente"}</Pill>}>
+          <p>{!mail ? "Aucun e-mail n'a été envoyé pour cette commande." : mail.status === "sent" ? `Envoyé le ${fmtDate(mail.sent_at)}.` : !mailReady() ? "L'envoi d'e-mails n'est pas encore configuré." : mail.status === "failed" ? (mail.attempts < MAX ? `Prochain essai automatique après le ${fmtDate(mail.next_at)}.` : "Les essais automatiques sont terminés.") : "L'e-mail part dans un instant."}</p>
+          {mail?.status === "failed" && <p className="mt-2 break-words text-sm text-pierre">{mail.error} · essai {mail.attempts} sur {MAX}</p>}
+          <div className="mt-4"><Act run={resendMail.bind(null, id)} className="abtn" title="Envoyer l'e-mail de cette commande ?" confirm="Il part à l'adresse de l'équipe. Le client ne reçoit rien.">{mail?.status === "sent" ? "Renvoyer" : "Envoyer maintenant"}</Act></div></Panel>
         <Panel title="Note interne"><ActionForm action={saveNote} submit="Enregistrer la note"><input type="hidden" name="id" value={id} /><Area label="Visible de vous seul" name="note" rows={3} defaultValue={o.admin_note} /></ActionForm></Panel>
       </div></div></>
   );

@@ -1,4 +1,6 @@
+import { after } from "next/server";
 import { dbReady, sql } from "@/lib/db";
+import { sweepMails } from "@/lib/notify";
 import { limited } from "@/lib/rate-limit";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, TYPES = ["page_view", "view_product", "add_to_cart", "begin_checkout"];
 const BOT = /bot|crawl|spider|slurp|headless|lighthouse|preview|facebookexternalhit|whatsapp/i;
@@ -17,5 +19,6 @@ export async function POST(req: Request) {
     const pid = Number.isSafeInteger(b.productId) ? (b.productId as number) : null;
     await sql`insert into analytics_events (visit_id, type, path, product_id) values (${String(b.visit)}, ${String(b.type)}, ${path}, (select id from products where id = ${pid}))`;
   }
+  after(() => sweepMails());
   return done();
 }

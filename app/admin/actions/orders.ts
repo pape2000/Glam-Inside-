@@ -3,6 +3,7 @@ import { act, bool, int, str, type Result } from "@/lib/action";
 import { logActivity } from "@/lib/auth";
 import { ShopError } from "@/lib/cart";
 import { sql } from "@/lib/db";
+import { resendOrder } from "@/lib/notify";
 import { changeStatus, confirmPayment, setShipping } from "@/lib/orders";
 import { DELIVERY_STATUS, NEXT_STATUS, ORDER_STATUS, type DeliveryStatus, type OrderStatus } from "@/lib/order-status";
 
@@ -50,6 +51,10 @@ export const saveShipping = async (_: Result, f: FormData): Promise<Result> => a
   await setShipping(id, fee, a.name); await logActivity(a, "frais de livraison", "commande", id, String(fee)); return "Frais enregistrés. Le total est à jour.";
 });
 export const saveNote = async (_: Result, f: FormData): Promise<Result> => act(async () => { await sql`update orders set admin_note = ${str(f, "note", 1000)} where id = ${int(f, "id", "Commande", { required: true })}`; return "Note enregistrée."; });
+export const resendMail = async (id: number): Promise<Result> => act(async (a) => {
+  const r = await resendOrder(Number(id)); if (!r.ok) throw new ShopError(r.error);
+  await logActivity(a, "e-mail renvoyé", "commande", id); return "E-mail envoyé.";
+});
 export const markContacted = async (id: string): Promise<Result> => act(async (a) => {
   const r = await sql`update carts set recovery = 'contacted', contacted_at = now() where id = ${id} and contact_consent and status = 'active' returning id`;
   if (!r.length) throw new ShopError("Ce client n'a pas donné son accord pour être recontacté.");
