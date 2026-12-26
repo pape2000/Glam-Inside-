@@ -1,5 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
+import { createHash } from "node:crypto";
 import { dbReady, relire, sql } from "./db";
 import { fold, type Feature } from "./catalogue";
 import { isEligible, promotionBlocker, unitDiscount, type Promotion, type Zone } from "./pricing";
@@ -111,19 +112,24 @@ export const pickProducts = cached("pick", async (o: PickOptions): Promise<Card[
   return withPromos(r.map((c) => ({ ...c })));
 });
 
+type Deck = Card & { featured: boolean; sales_count: number };
+/** Tout le catalogue disponible, lu une fois puis partagé : les suggestions d'une fiche ne parcourent plus la base à chaque page. */
+const deck = cached("deck", async (): Promise<Deck[]> => (dbReady ? [...await sql<Deck[]>`select ${cols()}, featured, sales_count from product_cards where ${visible()} and available`] : []));
 export const getProduct = cached("product", async (slug: string): Promise<Product | null> => {
   if (!dbReady) return null;
   const [p] = await sql<(Card & { description: string; features: Feature[]; stock: number | null; sku: string | null })[]>`
     select c.*, p.description, p.features, p.sku from product_cards c join products p using (id) where c.slug = ${slug} and c.status in ('published','sold_out')`;
   if (!p) return null;
-  const [images, variants, crumbs, near] = await Promise.all([
+  const [images, variants, crumbs, all] = await Promise.all([
     sql<{ id: string; alt: string }[]>`select m.id, m.alt from product_images i join media m on m.id = i.media_id where i.product_id = ${p.id} order by i.position`,
     sql<Variant[]>`select id, name, price, stock, coalesce((select jsonb_agg(jsonb_build_object('typeId', t.id, 'type', t.name, 'display', t.display, 'id', o.id, 'name', o.name, 'color', o.color, 'pos', o.position) order by t.position, t.id) from variant_values x join option_values o on o.id = x.value_id join option_types t on t.id = o.type_id where x.variant_id = v.id), '[]') as options from product_variants v where product_id = ${p.id} and active order by position, id`,
     sql<{ name: string; slug: string }[]>`select name, slug from categories where active and id = any(${p.category_ids}) order by parent_id nulls first, position limit 2`,
-    sql<Card[]>`select ${cols()} from product_cards where ${visible()} and available and id <> ${p.id} and category_ids && ${p.category_ids}::bigint[]
-      order by (select count(*) from unnest(category_ids) x where x = any(${p.category_ids}::bigint[])) desc, abs(price - ${p.price}), id limit 4`,
+    deck(),
   ]);
-  const suggested = await sql<Card[]>`select ${cols()} from product_cards where ${visible()} and available and kind <> ${p.kind} and kind <> '' order by featured desc, sales_count desc, md5(id::text || ${p.slug}) limit 4`;
+  const own = new Set(p.category_ids.map(Number)), common = (c: Card) => c.category_ids.filter((x) => own.has(Number(x))).length, bare = ({ featured: _f, sales_count: _s, ...c }: Deck): Card => c;
+  const near = all.filter((c) => Number(c.id) !== Number(p.id) && common(c) > 0).sort((a, b) => common(b) - common(a) || Math.abs(a.price - p.price) - Math.abs(b.price - p.price) || a.id - b.id).slice(0, 4).map(bare);
+  const mix = (c: Card) => createHash("md5").update(`${c.id}${p.slug}`).digest("hex"), rank = (c: Deck) => [Number(c.featured), Number(c.sales_count)];
+  const suggested = all.filter((c) => c.kind !== p.kind && c.kind !== "").sort((a, b) => rank(b)[0] - rank(a)[0] || rank(b)[1] - rank(a)[1] || (mix(a) < mix(b) ? -1 : 1)).slice(0, 4).map(bare);
   const [main] = await withPromos([{ ...p }]);
   return { ...main, stock: p.stock, images: [...images], variants: [...variants], crumbs: [...crumbs], related: await withPromos(near.map((c) => ({ ...c }))), suggested: await withPromos(suggested.map((c) => ({ ...c }))) };
 });

@@ -16,8 +16,8 @@ export const sql: postgres.Sql = (g.__sql ??= postgres(url || "postgres://non-co
 }) as unknown as postgres.Sql);
 export type Tx = postgres.TransactionSql;
 
-const COUPURE = /^(CONNECT_TIMEOUT|CONNECTION_(CLOSED|ENDED|DESTROYED)|ECONNRESET|ECONNREFUSED|EPIPE|ETIMEDOUT|57P0[13]|08\d{3})$/;
-/** Relance une LECTURE quand la base se réveille ou que la connexion a été coupée. Jamais pour une écriture : elle pourrait être faite deux fois. */
+const COUPURE = /^(CONNECT_TIMEOUT|CONNECTION_(CLOSED|ENDED|DESTROYED)|ECONNRESET|ECONNREFUSED|EPIPE|ETIMEDOUT|57P0[13]|53[23]00|08\d{3})$/;
+/** Relance une LECTURE quand la base se réveille que la connexion a été coupée ou que la base est saturée. Jamais pour une écriture : elle pourrait être faite deux fois. */
 export async function relire<T>(fn: () => Promise<T>, essais = 3): Promise<T> {
   for (let n = 1; ; n++) try { return await fn(); } catch (e) {
     if (n >= essais || !COUPURE.test(String((e as { code?: string }).code ?? ""))) throw e;
