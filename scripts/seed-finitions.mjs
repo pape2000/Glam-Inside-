@@ -7,8 +7,8 @@ import { storage } from "./storage.mjs";
 const url = process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL, st = storage();
 if (!url || !st) { console.log("[glam] Base ou stockage absent : finitions ignorées."); process.exit(0); }
 const VITRINE = ["divine", "most", "encelade", "guerlain", "kirke", "eros", "forever", "megamare", "supreme"], AVANT = "0a0b0000-a3b7-4e00-8000-", APRES = "0a0b0001-a3b7-4e00-8000-", LOGO = "0a0b0002-a3b7-4e00-8000-00000000000";
-// « Exclusivité » : les montres signées de la maison. « Coup de cœur » et « Sélection » : choix éditoriaux. « Nouveau » n'est pas posé : aucune date d'arrivée ne le justifie.
-const POSE = { exclusivite: ["tajiri", "masai", "matamba"], "coup-de-coeur": ["dubai-flowers", "acqua-di-parma", "bois-imperial", "celestia"], selection: ["jean-paul-gaultier-divine", "marc-antoine-barrois-encelade", "dior-sauvage-100ml", "galaxie"] };
+// « Exclusivité » : les trois montres dont le cadran porte la signature Glam’Inside. « Coup de cœur » et « Sélection » : choix éditoriaux. « Nouveau » n'est pas posé : aucune date d'arrivée ne le justifie.
+const POSE = { exclusivite: ["safari", "matamba", "bantu"], "coup-de-coeur": ["dubai-flowers", "acqua-di-parma", "bois-imperial", "celestia"], selection: ["jean-paul-gaultier-divine", "marc-antoine-barrois-encelade", "dior-sauvage-100ml", "galaxie"] };
 const NOMS = { exclusivite: ["Exclusivité", "noir"], "coup-de-coeur": ["Coup de cœur", "ivoire"], selection: ["Sélection", "champagne"] };
 const sql = postgres(url, { max: 1, prepare: false, onnotice: () => {}, ssl: /@?(localhost|127\.0\.0\.1)/.test(url) ? false : "require", types: { bigint: { to: 20, from: [20], serialize: String, parse: Number } } });
 const ranger = async (id, file, alt) => { const data = readFileSync(new URL(file, import.meta.url)), m = await sharp(data).metadata(), key = `original/${id}.${m.format}`; await st.put(key, data, `image/${m.format}`); await sql`insert into media ${sql({ id, storage_key: key, width: m.width, height: m.height, bytes: data.length, mime: `image/${m.format}`, alt })} on conflict (id) do nothing`; return id; };

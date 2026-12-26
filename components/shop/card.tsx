@@ -15,7 +15,7 @@ export function ProductCard({ p, sizes = "(min-width: 1280px) 21vw, (min-width: 
       </div>
       <div className={`flex flex-1 flex-col pt-4 ${large ? "md:pt-6" : ""}`}>
         {/* Les étiquettes se lisent sous la photo : elles ne cachent jamais le produit. */}
-        {(p.kind || p.tags.length > 0) && <div className="flex min-h-6 flex-wrap items-center gap-x-2.5 gap-y-1"><p className="text-[.8125rem] text-pierre">{p.kind}</p>{p.tags.slice(0, 2).map((t, i) => <span key={t.id} className={i ? "max-md:hidden" : ""}><Badge small tone={t.tone}>{t.name}</Badge></span>)}</div>}
+        {(p.kind || p.tags.length > 0) && <div className="flex min-h-6 flex-wrap items-center gap-x-2.5 gap-y-1"><p className="text-[.8125rem] leading-6 text-pierre">{p.kind}</p>{p.tags.slice(0, 2).map((t, i) => <span key={t.id} className={i ? "hidden md:flex" : "flex"}><Badge small tone={t.tone}>{t.name}</Badge></span>)}</div>}
         <h3 className={`mt-0.5 ${large ? "t3" : "nom line-clamp-2"}`}><Link href={`/produit/${p.slug}`} className="underline-offset-4 hover:underline">{p.name}</Link></h3>
         <p className={`mt-1.5 flex flex-wrap items-baseline gap-x-2.5 ${large ? "text-lg" : "text-[.9375rem]"}`}><Price price={p.price} compareAt={p.compare_at} className="[&>span:not(.sr-only)]:font-medium" />{off >= 5 && <span className="text-[.8125rem] text-or-fonce max-sm:hidden">−{off} %</span>}</p>
       </div>
