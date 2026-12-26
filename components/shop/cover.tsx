@@ -56,7 +56,7 @@ export function CoverVideo({ cover, label }: { cover: Cover; label: string }) {
       {any && <div key={html.length} ref={host} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: html }} />}
       {any && (blocked && !playing
         ? <button type="button" onClick={toggle} aria-label="Lire la vidéo" className="absolute inset-0 grid place-items-center text-white [animation:voile_.6s_both]"><span className="grid size-20 place-items-center rounded-full border border-white/70 bg-noir/35 backdrop-blur-sm transition-colors hover:bg-white hover:text-noir md:size-24"><Icon name="play" className="ml-1 size-7" /></span></button>
-        : <button type="button" onClick={toggle} aria-label={playing ? "Mettre la vidéo en pause" : "Lire la vidéo"} className="absolute bottom-4 right-4 flex h-11 min-w-11 items-center justify-center gap-2.5 rounded-full border border-white/55 bg-noir/40 px-4 text-sm text-white backdrop-blur-sm transition-colors duration-300 hover:bg-white hover:text-noir md:bottom-6 md:right-8 md:px-5"><Icon name={playing ? "pause" : "play"} className="size-3.5" /><span>{playing ? "Pause" : "Lecture"}</span></button>)}
+        : <button type="button" onClick={toggle} aria-label={playing ? "Mettre la vidéo en pause" : "Lire la vidéo"} data-pause="" className="absolute bottom-4 right-4 flex h-11 min-w-11 items-center justify-center gap-2.5 rounded-full border border-white/55 bg-noir/40 px-4 text-sm text-white backdrop-blur-sm transition-colors duration-300 hover:bg-white hover:text-noir md:bottom-6 md:right-8 md:px-5"><Icon name={playing ? "pause" : "play"} className="size-3.5" /><span>{playing ? "Pause" : "Lecture"}</span></button>)}
     </div>
   );
 }

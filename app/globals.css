@@ -124,6 +124,8 @@
 .presence-bas { bottom: max(1rem, env(safe-area-inset-bottom)); }
 .presence-haut { top: calc(var(--haut, 4.8rem) + .75rem); }
 body:has([data-barre="bas"]:not([inert])) .presence-bas { bottom: calc(5.4rem + env(safe-area-inset-bottom)); }
+/* Téléphone : le bouton Pause de la couverture passe au-dessus du badge. */
+@media (max-width: 47.99rem) { body:has(.presence-bas) [data-pause] { bottom: 4.4rem; } }
 @media (min-width: 64rem) { .presence-fixe { left: 1.5rem; } .presence-bas { bottom: 1.5rem; } body:has([data-barre="bas"]:not([inert])) .presence-bas { bottom: 1.5rem; } }
 @keyframes presence-point { 50% { opacity: .35; } }
 @keyframes presence-entree { from { opacity: 0; } }
