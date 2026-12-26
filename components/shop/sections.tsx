@@ -112,7 +112,7 @@ function Hero({ c, items, wa }: { c: C; items: Card[]; wa: string }) {
 /** Une porte d'entrée vers un univers : la photo d'un côté, le nom de l'autre, jamais superposés. */
 function Tile({ k, shape, className, dark, side }: { k: Category; shape: "grand" | "large" | "simple"; className: string; dark: boolean; side?: boolean }) {
   const big = shape !== "simple", area = k.image_clear
-    ? shape === "large" ? "bottom-0 left-[38%] top-0 p-[2.5%]" : shape === "grand" ? "inset-x-0 bottom-[15%] top-[2%]" : "inset-x-0 bottom-[24%] top-[3%]"
+    ? shape === "large" ? "bottom-0 left-[38%] top-0 p-[2.5%]" : shape === "grand" ? "inset-x-0 bottom-[15%] top-[2%]" : "inset-x-0 bottom-[24%] top-[3%] max-xl:bottom-[5.75rem]"
     : shape === "large" ? "inset-y-0 right-0 w-[52%]" : shape === "grand" ? "inset-x-0 bottom-[7.5rem] top-0" : "inset-x-0 bottom-[6.75rem] top-0 lg:bottom-[6rem]";
   // Tuile seule sur sa ligne au téléphone : la photo garde un format presque carré, à droite du nom. Rien ne change au-delà.
   const phone = side ? "max-sm:!bottom-0 max-sm:!left-auto max-sm:!right-0 max-sm:!top-0 max-sm:w-[58%]" : "";
@@ -134,7 +134,7 @@ function Univers({ c, cats, wa }: { c: C; cats: Category[]; wa: string }) {
       {mosaic ? (
         <div className="grid gap-3 md:gap-5 lg:grid-cols-[5fr_7fr]">
           <Tile k={a} dark={dark} shape="grand" className="aspect-[4/4.5] lg:aspect-auto lg:min-h-[38rem]" />
-          <div className="grid gap-3 md:gap-5"><Tile k={b} dark={dark} shape="large" className="aspect-[16/10] sm:aspect-[2.2/1]" />
+          <div className="grid gap-3 md:gap-5 lg:max-xl:grid-rows-[1fr_auto]"><Tile k={b} dark={dark} shape="large" className="aspect-[16/10] sm:aspect-[2.2/1] lg:max-xl:aspect-auto" />
             <div className={`grid grid-cols-2 gap-3 md:gap-5 ${rest.length === 3 ? "sm:grid-cols-3" : ""}`}>{rest.map((k, i) => <Tile key={k.id} k={k} dark={dark} shape="simple" side={rest.length === 3 && i === 2} className={rest.length === 3 && i === 2 ? "max-sm:col-span-2 max-sm:aspect-[16/10] sm:aspect-[4/5]" : "aspect-[4/5]"} />)}</div></div>
         </div>
       ) : <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5">{cats.map((k) => <Tile key={k.id} k={k} dark={dark} shape="simple" className="aspect-[4/5]" />)}</div>}
