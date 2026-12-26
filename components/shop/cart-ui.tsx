@@ -8,7 +8,7 @@ import { cartAction, openCart, removeLine, setQty, undoRemove, useCart } from ".
 
 const pieces = (n: number) => `${n} pièce${n > 1 ? "s" : ""}`;
 export function Qty({ value, max, onChange, disabled, label }: { value: number; max: number; onChange: (n: number) => void; disabled?: boolean; label: string }) {
-  const b = "grid h-full w-10 place-items-center transition-colors sm:w-11 hover:text-or-fonce disabled:text-noir/25";
+  const b = "grid h-full w-10 place-items-center transition-colors max-xs:w-9 sm:w-11 hover:text-or-fonce disabled:text-noir/25";
   return (
     <div role="group" aria-label={`Quantité, ${label}`} className="inline-flex h-11 items-stretch rounded-[.3rem] rounded-br-[.9rem] rounded-tl-[.9rem] border border-[#c8c3b9] bg-white text-noir">
       <button type="button" className={b} aria-label="Diminuer" disabled={disabled || value <= 1} onClick={() => onChange(value - 1)}><Icon name="minus" className="size-4" /></button>
