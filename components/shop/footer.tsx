@@ -2,7 +2,6 @@ import Link from "next/link";
 import type { Category } from "@/lib/shop";
 import type { SiteSettings } from "@/lib/settings";
 import { SocialIcon } from "@/components/ui";
-import { Live } from "./analytics";
 
 const H = ({ children }: { children: React.ReactNode }) => <h2 className="nom text-or-clair">{children}</h2>;
 const A = ({ href, children }: { href: string; children: React.ReactNode }) => <li><Link href={href} className="inline-block py-1.5 text-ivoire/85 hover:text-or-clair">{children}</Link></li>;
@@ -15,7 +14,6 @@ export function Footer({ s, cats }: { s: SiteSettings; cats: Category[] }) {
           <img src={brand.logo ? `/media/${brand.logo}/320` : "/brand/logo.png"} alt={brand.name} width={279} height={311} loading="lazy" className="h-[5.5rem] w-auto object-contain object-left" />
           {brand.about && <p className="mt-6 max-w-sm text-ivoire/85">{brand.about}</p>}
           {s.socials.length > 0 && <ul className="mt-8 flex flex-wrap gap-3">{s.socials.map((x) => <li key={x.id}><a href={x.url} target="_blank" rel="noopener noreferrer" aria-label={x.name} title={x.name} className="grid size-11 place-items-center rounded-full bg-white text-noir transition-transform duration-300 hover:-translate-y-0.5"><SocialIcon name={x.icon} className="size-5" /></a></li>)}</ul>}
-          {s.visitors.publicDisplay && <div className="mt-8 text-ivoire/85"><Live /></div>}
         </div>
         <div className="grid grid-cols-2 gap-x-6 gap-y-12 md:grid-cols-3">
           <nav aria-label="Collections"><H>Collections</H><ul className="mt-4">{cats.map((c) => <A key={c.id} href={`/collections/${c.slug}`}>{c.name}</A>)}<A href="/promotions">Sélection précieuse</A></ul></nav>

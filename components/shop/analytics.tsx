@@ -42,13 +42,3 @@ export function Analytics({ pixels }: { pixels: Pixel[] }) {
     </section>
   );
 }
-export function Live() {
-  const [v, setV] = useState<{ count: number; simulated: boolean } | null>(null);
-  useEffect(() => {
-    let t: ReturnType<typeof setTimeout>, stop = false;
-    const run = async () => { if (document.visibilityState !== "visible") { document.addEventListener("visibilitychange", run, { once: true }); return; } const d = await fetch("/api/live").then((r) => r.json()).catch(() => null); if (stop) return; if (d?.show) { setV(d); t = setTimeout(run, Math.max(10, d.interval) * 1000); } };
-    t = setTimeout(run, 2500); return () => { stop = true; clearTimeout(t); document.removeEventListener("visibilitychange", run); };
-  }, []);
-  if (!v || v.count < 1) return null;
-  return <p className="flex items-center gap-2 text-sm"><span className="size-2 rounded-full bg-or-clair" aria-hidden="true" />{v.count} {v.count > 1 ? "personnes visitent" : "personne visite"} la boutique{v.simulated && <span className="opacity-70">(démonstration)</span>}</p>;
-}

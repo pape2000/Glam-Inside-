@@ -2,11 +2,12 @@ import "server-only";
 import { unstable_cache } from "next/cache";
 import { cleanCover, NO_COVER, type Cover } from "./cover";
 import { dbReady, relire, sql } from "./db";
+import { cleanPresence, PRESENCE, type Presence } from "./presence";
 import { cleanMotion, MOTION, type Motion } from "./motion";
 
 export type Brand = { name: string; slogan: string; logo: string | null; mark: string | null; favicon: string | null; announcement: string; about: string };
 export type Contact = { phone: string; whatsapp: string; email: string; address: string };
-export type Visitors = { mode: "real" | "simulation"; publicDisplay: boolean; min: number; max: number; interval: number };
+export type Visitors = Presence;
 export type InfoPage = { title: string; body: string };
 export type Social = { id: number; name: string; icon: string; url: string; active: boolean; position: number };
 export type Pixel = { provider: string; pixel_id: string; events: string[] };
@@ -15,7 +16,7 @@ export type SiteSettings = { brand: Brand; contact: Contact; visitors: Visitors;
 export const FALLBACK: SiteSettings = {
   brand: { name: "Glam’Inside", slogan: "Parfumerie & accessoires", logo: null, mark: null, favicon: null, announcement: "", about: "" },
   contact: { phone: "", whatsapp: "", email: "", address: "" },
-  visitors: { mode: "real", publicDisplay: false, min: 3, max: 12, interval: 20 }, cover: NO_COVER, motion: MOTION, pages: {}, socials: [], pixels: [],
+  visitors: PRESENCE, cover: NO_COVER, motion: MOTION, pages: {}, socials: [], pixels: [],
 };
 export async function readSettings(): Promise<SiteSettings> {
   if (!dbReady) return FALLBACK;
@@ -25,7 +26,7 @@ export async function readSettings(): Promise<SiteSettings> {
     sql<Pixel[]>`select provider, pixel_id, events from pixels where active`,
   ]);
   const o = Object.fromEntries(rows.map((r) => [r.key, r.value]));
-  return { brand: { ...FALLBACK.brand, ...o.brand }, contact: { ...FALLBACK.contact, ...o.contact }, visitors: { ...FALLBACK.visitors, ...o.visitors }, cover: cleanCover(o.cover), motion: cleanMotion(o.motion), pages: o.pages ?? {}, socials: [...socials], pixels: [...pixels] };
+  return { brand: { ...FALLBACK.brand, ...o.brand }, contact: { ...FALLBACK.contact, ...o.contact }, visitors: cleanPresence(o.visitors), cover: cleanCover(o.cover), motion: cleanMotion(o.motion), pages: o.pages ?? {}, socials: [...socials], pixels: [...pixels] };
 }
 /** Le cache de Vercel survit aux déploiements : l'identifiant du déploiement dans la clé évite d'afficher d'anciennes données après une migration. */
 export const release = process.env.VERCEL_DEPLOYMENT_ID ?? "local";

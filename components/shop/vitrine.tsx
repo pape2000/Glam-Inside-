@@ -15,7 +15,8 @@ export function Vitrine({ pieces, title }: { pieces: Piece[]; title: string }) {
   const rail = useRef<HTMLUListElement>(null), n = pieces.length, [at, setAt] = useState(0), [on, setOn] = useState(true), [busy, setBusy] = useState(false), [seen, setSeen] = useState(false);
   const raf = useRef(0), drag = useRef(0), state = useRef({ at: 0 }), m = useMotion(), T = useRef(m.slide);
   useEffect(() => { T.current = m.slide; }, [m.slide]);
-  const pas = () => { const l = rail.current!.children; return (l[1] as HTMLElement).offsetLeft - (l[0] as HTMLElement).offsetLeft; };
+  /** La page peut être quittée pendant un mouvement : la rangée n'existe alors plus. */
+  const pas = () => { const l = rail.current?.children; if (!l || l.length < 2) return 1; return (l[1] as HTMLElement).offsetLeft - (l[0] as HTMLElement).offsetLeft; };
   const lire = useCallback(() => { const r = rail.current; if (!r) return; const i = Math.round(r.scrollLeft / pas()); state.current.at = i; setAt(((i % n) + n) % n); }, [n]);
   /** Trois séries identiques se suivent : une fois à l'arrêt, on revient à celle du milieu sans que rien ne bouge à l'écran. */
   const centrer = useCallback(() => { const r = rail.current; if (!r || raf.current || drag.current) return; const i = Math.round(r.scrollLeft / pas()); if (i < n || i >= 2 * n) r.scrollLeft += (i < n ? n : -n) * pas(); lire(); }, [n, lire]);

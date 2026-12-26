@@ -92,9 +92,9 @@ export async function reserver(quoi: { token: string } | { id: number } | "suiva
   catch (x) { await rendre(j.id, j.ticket, false, "Préparation impossible"); console.error("[courriel] relais", j.id, (x as Error).name); return {}; }
 }
 /** Compte rendu du navigateur. Sans réponse d'EmailJS (« doute »), le prochain envoi portera la mention « renvoi ». */
-export async function rendre(id: number, ticket: string, ok: boolean, error = "", doute = false) {
+export async function rendre(id: number, ticket: string, ok: boolean, error = "", doute = false, probable = false) {
   const e = propre(error); if (!ok) console.error(`[courriel] commande ${id}, navigateur : ${e}`);
-  await relire(() => sql`update order_emails set status = ${ok ? "sent" : "failed"}, sent_at = case when ${ok} then now() else sent_at end, error = ${ok ? "" : e || "Échec dans le navigateur"}, doubt = doubt or ${doute}, next_at = now() + interval '10 minutes'
+  await relire(() => sql`update order_emails set status = ${ok ? "sent" : "failed"}, sent_at = case when ${ok} then now() else sent_at end, error = ${ok ? (probable ? "Le client a quitté la page pendant l'envoi" : "") : e || "Échec dans le navigateur"}, doubt = doubt or ${doute}, next_at = now() + interval '10 minutes'
     where order_id = ${id} and status = 'sending' and extract(epoch from claimed_at)::text = ${ticket}`);
 }
 export const commandeDe = async (token: string) => (await sql`select id from orders where token = ${token}`)[0]?.id as number | undefined;

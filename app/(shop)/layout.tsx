@@ -5,6 +5,7 @@ import { MotionRoot } from "@/components/shop/motion";
 import { Header } from "@/components/shop/header";
 import { Footer } from "@/components/shop/footer";
 import { CartDrawer } from "@/components/shop/cart-ui";
+import { Presence } from "@/components/shop/presence";
 import { Analytics } from "@/components/shop/analytics";
 
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
@@ -15,7 +16,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
       <a href="#contenu" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-noir focus:px-5 focus:py-3 focus:text-ivoire">Aller au contenu</a>
       <Header nav={cats.map((c) => ({ ...slim(c), children: c.children.map(slim) }))} brand={{ name: s.brand.name, logo: s.brand.mark, announcement: s.brand.announcement }} hasPromo={promo.length > 0} />
       <main id="contenu">{dbReady ? children : <Pending />}</main>
-      <Footer s={s} cats={cats} /><CartDrawer /><Analytics pixels={s.pixels} />
+      <Footer s={s} cats={cats} /><CartDrawer /><Presence initial={s.visitors} /><Analytics pixels={s.pixels} />
     </MotionRoot>
   );
 }

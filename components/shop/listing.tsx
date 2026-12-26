@@ -20,7 +20,7 @@ export async function Listing({ base, path, sp, chips }: { base: Filters; path: 
   return (
     <div className="wrap pb-28">
       {!!chips?.length && <nav aria-label="Rayons" className="mb-6 mt-8 md:mt-10"><ul className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:gap-3">{chips.map((c) => <li key={c.slug}><Link href={`/collections/${c.slug}`} aria-current={c.on ? "page" : undefined} className="flex h-full min-h-15 items-center gap-3 rounded-md rounded-tl-2xl rounded-br-2xl border border-trait py-1.5 pl-1.5 pr-4 text-[.9375rem] leading-tight transition-colors hover:border-noir aria-[current=page]:border-noir aria-[current=page]:font-medium"><span className="photo size-12 flex-none rounded rounded-tl-xl rounded-br-xl"><Img framed id={c.image_id} alt="" sizes="48px" /></span>{c.name}</Link></li>)}</ul></nav>}
-      <div className="sticky top-[4.75rem] z-20 -mx-2 mb-9 bg-blanc px-2"><div className="flex items-center justify-between gap-4 border-b border-trait py-2.5">
+      <div data-barre="haut" className="sticky top-[4.75rem] z-20 -mx-2 mb-9 bg-blanc px-2"><div className="flex items-center justify-between gap-4 border-b border-trait py-2.5">
         <FilterDrawer count={active.length}>
           <form action={path} className="flex min-h-0 flex-1 flex-col">
             <div className="flex-1 space-y-9 overflow-y-auto px-6 py-7">

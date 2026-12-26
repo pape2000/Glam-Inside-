@@ -9,9 +9,14 @@ export async function relayer(url: string, qui: Record<string, unknown>): Promis
     const j = (await r.json().catch(() => ({}))) as Relais;
     if (j.attendre) { await pause(1200); continue; }
     if (!j.envoi) return j.fait ? "fait" : "rien";
-    const corps = JSON.stringify(j.envoi.corps); let ok = false, error = "", doute = false;
-    try { const x = await fetch(j.envoi.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: corps, keepalive: new Blob([corps]).size < 60000, signal: AbortSignal.timeout(30000) }); ok = x.ok; if (!ok) error = `EmailJS ${x.status} : ${(await x.text().catch(() => "")).slice(0, 200)}`; }
-    catch (e) { doute = (e as Error).name === "TimeoutError"; error = doute ? "EmailJS n'a pas répondu à temps" : "Connexion à EmailJS impossible depuis le navigateur"; }
+    const corps = JSON.stringify(j.envoi.corps); let ok = false, error = "", doute = false, parti = false, connu = false; const debut = performance.now(), e = j.envoi;
+    // Page quittée ou rafraîchie pendant l'envoi : le navigateur le termine seul, mais la page n'en verra pas la réponse. Surtout ne pas annoncer un échec, qui ferait partir un second e-mail.
+    const quitter = () => { if (parti) return; parti = true; if (connu) post(url, { ...qui, id: e.id, ticket: e.ticket, ok, error }).catch(() => {}); else if (performance.now() - debut > 400) post(url, { ...qui, id: e.id, ticket: e.ticket, ok: true, probable: true }).catch(() => {}); };
+    addEventListener("pagehide", quitter); addEventListener("beforeunload", quitter);
+    try { const r = await fetch(j.envoi.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: corps, keepalive: new Blob([corps]).size < 60000, signal: AbortSignal.timeout(30000) }); ok = r.ok; connu = true; if (!ok) error = `EmailJS ${r.status} : ${(await r.text().catch(() => "")).slice(0, 200)}`; }
+    catch (x) { doute = (x as Error).name === "TimeoutError"; error = doute ? "EmailJS n'a pas répondu à temps" : "Connexion à EmailJS impossible depuis le navigateur"; }
+    if (!connu) await pause(600); // une page qui se ferme signale parfois l'échec avant sa fermeture
+    removeEventListener("pagehide", quitter); removeEventListener("beforeunload", quitter); if (parti) return "rien";
     for (let k = 0; k < 3; k++) { if ((await post(url, { ...qui, id: j.envoi.id, ticket: j.envoi.ticket, ok, error, doute }).catch(() => null))?.ok) break; await pause(800); }
     if (ok) return "envoye"; if (++echecs > 1) return "echec"; await pause(4000);
   }
