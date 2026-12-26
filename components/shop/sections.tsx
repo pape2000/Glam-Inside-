@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { getCategories, pickProducts, type Card, type Category } from "@/lib/shop";
+import { clearPhotos, getCategories, pickProducts, type Card, type Category } from "@/lib/shop";
 import { getSettings } from "@/lib/settings";
 import type { Section } from "@/lib/section-types";
 import { Icon, Img, Price } from "@/components/ui";
@@ -8,7 +8,7 @@ import { filled, NO_COVER, type Cover } from "@/lib/cover";
 import { ProductCard } from "./card";
 import { Arrivages } from "./arrivages";
 import { CoverVideo } from "./cover";
-import { Defile, type Piece } from "./defile";
+import { Vitrine, type Piece } from "./vitrine";
 import { Carousel, Newsletter } from "./section-client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -35,7 +35,7 @@ function Head({ c, wa }: { c: C; wa: string }) {
   );
 }
 /** Trois compositions, sans aucun défilement horizontal : grille, éditoriale (une grande pièce et quatre petites), vitrine (texte à gauche, pièces décalées à droite). */
-const Row = ({ items, c, wa }: { items: Card[]; c: C; wa: string }) => {
+const Row = async ({ items, c, wa }: { items: Card[]; c: C; wa: string }) => {
   if (c.layout === "vitrine" && items.length >= 2) return (
     <Shell c={c}><div className="wrap grid gap-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.75fr)] lg:gap-20">
       <div className="lg:sticky lg:top-36 lg:self-start"><span aria-hidden="true" className="mb-7 block h-px w-14 bg-or" /><h2 className="t2">{c.title}</h2>{c.text && <p className="mt-5 max-w-sm text-lg opacity-80">{c.text}</p>}{c.button && <Go to={c.link} wa={wa} className="btn btn-trait mt-9">{c.button}</Go>}</div>
@@ -43,9 +43,8 @@ const Row = ({ items, c, wa }: { items: Card[]; c: C; wa: string }) => {
       <div aria-hidden="true" className="hidden md:block lg:col-span-2" />
     </div></Shell>
   );
-  if (c.layout === "liste" && items.length >= 4) { const l = items.slice(0, 6); return (
-    <Shell c={c}><div className="wrap"><Head c={c} wa={wa} /><Arrivages items={l.map((p) => ({ id: p.id, slug: p.slug, name: p.name, kind: p.kind, price: p.price, compare_at: p.compare_at, image_id: p.image_id }))} />
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-6 lg:hidden">{l.map((p) => <li key={p.id}><ProductCard p={p} sizes="(min-width: 768px) 30vw, 46vw" /></li>)}</ul></div></Shell>); }
+  if (c.layout === "liste" && items.length >= 4) { const l = items.slice(0, 6), clair = new Set(await clearPhotos(l.flatMap((p) => p.image_id ?? []))); return (
+    <Shell c={c}><div className="wrap"><Head c={c} wa={wa} /><Arrivages items={l.map((p) => ({ id: p.id, slug: p.slug, name: p.name, kind: p.kind, price: p.price, compare_at: p.compare_at, image_id: p.image_id, options: p.variant_count > 0, clair: clair.has(p.image_id ?? "") }))} /></div></Shell>); }
   const big = c.layout === "editoriale" && items.length >= 5;
   return (
     <Shell c={c}><div className="wrap"><Head c={c} wa={wa} />
@@ -57,14 +56,14 @@ const Row = ({ items, c, wa }: { items: Card[]; c: C; wa: string }) => {
 };
 
 type RawPiece = { product?: number[]; image?: string | null; zoom?: number | null; fx?: number | null; fy?: number | null };
-/** Le défilé : photographies choisies dans le gestionnaire, ou produits à prix réduit tant qu'aucune n'est choisie. */
+/** La vitrine : photographies choisies dans le gestionnaire, ou produits à prix réduit tant qu'aucune n'est choisie. */
 function DefileSection({ c, items, wa }: { c: C; items: Card[]; wa: string }) {
   const raw = (c.pieces ?? []) as RawPiece[], list = raw.length ? raw.map((r) => ({ r, p: items.find((x) => x.id === r.product?.[0]) })) : items.map((p) => ({ r: {} as RawPiece, p }));
-  const pieces: Piece[] = list.flatMap(({ r, p }, i) => { const image = r.image ?? p?.image_id; return image && (p || r.image) ? [{ key: `${i}-${image}`, href: p ? `/produit/${p.slug}` : String(c.link || "/collections").replace("whatsapp", "/collections"), name: p?.name ?? c.title, kind: p?.kind ?? "", price: p?.price ?? null, compareAt: p?.compare_at ?? null, image, zoom: r.zoom ?? 100, fx: r.fx ?? 50, fy: r.fy ?? 50 }] : []; });
+  const pieces: Piece[] = list.flatMap(({ r, p }, i) => { const image = r.image ?? p?.image_id; return image && (p || r.image) ? [{ key: `${i}-${image}`, href: p ? `/produit/${p.slug}` : String(c.link || "/collections").replace("whatsapp", "/collections"), name: p?.name ?? c.title, kind: p?.kind ?? "", price: p?.price ?? null, compareAt: p?.compare_at ?? null, image, zoom: r.zoom ?? 100, fx: r.fx ?? 50, fy: r.fy ?? 50, add: p?.available ? { id: p.id, slug: p.slug, options: p.variant_count > 0 } : null }] : []; });
   if (pieces.length < 4) return <Row items={items} c={{ ...c, layout: "grille" }} wa={wa} />;
   return (
-    <Shell c={c} className="overflow-hidden"><div className="wrap mb-9 grid items-end justify-between gap-x-14 gap-y-6 md:mb-12 lg:grid-cols-[auto_minmax(0,21rem)]"><h2 className="t1 lg:!text-[clamp(3.25rem,5.2vw,5.25rem)]">{c.title}</h2><div className="lg:pb-2">{c.text && <p className="max-w-sm text-lg opacity-80">{c.text}</p>}{c.button && <Go to={c.link} wa={wa} className="lien mt-4 inline-block">{c.button}</Go>}</div></div>
-      <Defile pieces={pieces} /></Shell>
+    <Shell c={c} className="overflow-hidden"><div className="wrap mb-8 flex flex-wrap items-end justify-between gap-x-14 gap-y-3 md:mb-11"><h2 className="t2">{c.title}</h2><div className="flex max-w-md flex-wrap items-baseline gap-x-8 gap-y-2 md:max-w-none">{c.text && <p className="opacity-75">{c.text}</p>}{c.button && <Go to={c.link} wa={wa} className="lien">{c.button}</Go>}</div></div>
+      <Vitrine pieces={pieces} title={c.title} /></Shell>
   );
 }
 

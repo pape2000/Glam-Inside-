@@ -139,3 +139,5 @@ export const getPublishedSections = unstable_cache(async () => {
   const [r] = await relire(() => sql`select snapshot from section_publications order by id desc limit 1`.then((x) => [...x]));
   return (r?.snapshot ?? []) as { id: string; type: string; name: string; content: Record<string, unknown>; enabled: boolean }[];
 }, ["sections", release], { tags: ["site"], revalidate: 3600 });
+/** Photographies sur fond clair uni : elles se fondent dans la teinte du panneau, les autres le remplissent. */
+export const clearPhotos = cached("clear", async (ids: string[]): Promise<string[]> => (dbReady && ids.length ? (await sql`select id from media where id = any(${ids}::uuid[]) and coalesce((frame->>'c')::boolean, false)`).map((r) => r.id as string) : []));

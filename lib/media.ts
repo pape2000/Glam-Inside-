@@ -34,6 +34,11 @@ export async function get(key: string): Promise<Buffer | null> {
   }
   return dir() ? readFile(path.join(/*turbopackIgnore: true*/ dir()!, key)).catch(() => null) : null;
 }
+/** Une tranche seulement, transmise au fil de l'eau : la première image d'une vidéo n'attend plus le fichier entier. */
+export async function getRange(key: string, start: number, end: number): Promise<ReadableStream<Uint8Array> | null> {
+  if (blob()) { const r = await blobGet(key, { access: "private", headers: { Range: `bytes=${start}-${end}` } }); return r?.stream && Number(r.headers.get("content-length")) === end - start + 1 ? r.stream : null; }
+  return null;
+}
 export async function drop(key: string) {
   if (blob()) { await blobDel(key).catch(() => {}); return; }
   const s = supa();

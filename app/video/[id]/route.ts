@@ -1,7 +1,9 @@
 import { sql } from "@/lib/db";
-import { get } from "@/lib/media";
+import { get, getRange } from "@/lib/media";
 // Les navigateurs, Safari en particulier, lisent les vidéos par tranches (en-tête Range).
 const SLICE = 2 * 1024 * 1024, memory = new Map<string, { data: Buffer; mime: string }>();
+const info = new Map<string, { key: string; size: number; mime: string }>();
+async function meta(id: string) { const h = info.get(id); if (h) return h; const [v] = await sql`select storage_key, mime, bytes::int bytes from videos where id = ${id}`; if (!v) return null; const r = { key: v.storage_key as string, size: v.bytes as number, mime: v.mime as string }; info.set(id, r); return r; }
 async function load(id: string) {
   const hit = memory.get(id); if (hit) return hit;
   const [v] = await sql`select storage_key, mime from videos where id = ${id}`; if (!v) return null;
@@ -11,6 +13,11 @@ async function load(id: string) {
 }
 export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params; if (!/^[0-9a-f-]{36}$/.test(id)) return new Response("Introuvable", { status: 404 });
+  const q = /^bytes=(\d+)-(\d*)$/.exec(req.headers.get("range") ?? ""), i = q && !memory.has(id) ? await meta(id) : null;
+  if (q && i && Number(q[1]) < i.size) {
+    const start = Number(q[1]), end = Math.min(q[2] ? Number(q[2]) : i.size - 1, i.size - 1, start + SLICE - 1), body = end >= start ? await getRange(i.key, start, end).catch(() => null) : null;
+    if (body) return new Response(body, { status: 206, headers: { "Content-Type": i.mime, "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=31536000, immutable", "Content-Length": String(end - start + 1), "Content-Range": `bytes ${start}-${end}/${i.size}` } });
+  }
   const v = await load(id); if (!v) return new Response("Introuvable", { status: 404 });
   const size = v.data.length, base = { "Content-Type": v.mime, "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=31536000, immutable" };
   const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range") ?? "");
