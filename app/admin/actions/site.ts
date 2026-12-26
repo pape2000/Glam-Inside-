@@ -1,6 +1,7 @@
 "use server";
 import { act, bool, int, str, type Result } from "@/lib/action";
 import { changeCode, logActivity, logSecurity } from "@/lib/auth";
+import { sauvegarder } from "@/lib/backup";
 import { ShopError } from "@/lib/cart";
 import { sql } from "@/lib/db";
 import { cleanContent, sectionType, STYLE_FIELDS, typo } from "@/lib/section-types";
@@ -87,3 +88,7 @@ export const codeAction = async (_: Result, f: FormData): Promise<Result> => act
 export const revokeSession = async (id: string): Promise<Result> => act(async (a) => { await sql`update admin_sessions set revoked_at = now() where id = ${id} and user_id = ${a.id} and revoked_at is null`; await logSecurity("session_revoked", true, "", "Session fermée à distance"); return "Session fermée."; });
 export const revokeAll = async (): Promise<Result> => act(async (a) => { const n = (await sql`update admin_sessions set revoked_at = now() where user_id = ${a.id} and revoked_at is null returning id`).length; await logSecurity("session_revoked", true, "", `Déconnexion de tous les appareils (${n})`); return "Tous les appareils sont déconnectés."; });
 export const deleteSubscriber = async (email: string): Promise<Result> => act(async () => { await sql`delete from newsletter_subscribers where email = ${email}`; return "Adresse supprimée."; });
+export const backupNow = async (): Promise<Result> => act(async (a) => {
+  if ((await sql`select 1 from backups where created_at > now() - interval '1 minute'`).length) throw new ShopError("Une sauvegarde vient d'être faite. Patientez une minute.");
+  const b = await sauvegarder("manuelle"); await logActivity(a, "sauvegarde", "base", b.id); return `Sauvegarde vérifiée : ${b.rows} lignes copiées.`;
+});

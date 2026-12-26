@@ -39,7 +39,10 @@
   .lien { background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat; padding-bottom: 2px; transition: background-size .45s var(--ease-luxe); }
   .lien:hover { background-size: 0 1px; background-position: 100% 100%; }
 
+  /* Signature du pied de page : le nom seul, en lettres bleues. */
+  .signature { font-family: var(--font-display); font-size: 1.3125rem; line-height: 1; letter-spacing: .012em; color: #7ea6f4; transition: color .35s; } a:hover > .signature { color: #a9c5fb; }
   .rond { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; border: 1px solid color-mix(in srgb, currentColor 28%, transparent); transition: background-color .3s, color .3s, border-color .3s; } .rond:hover { background: var(--color-or-clair); border-color: var(--color-or-clair); color: var(--color-noir); }
+  .recherche input::-webkit-search-cancel-button { display: none; }
   .champ { width: 100%; min-height: 3rem; padding: .7rem .95rem; background: #fff; border: 1px solid #c8c3b9; border-radius: .4rem; color: var(--color-noir); font-size: 1rem; transition: border-color .2s; }
   .champ:focus { outline: 2px solid var(--color-or); outline-offset: 0; border-color: var(--color-or); }
   .champ::placeholder { color: #827d74; } .champ[aria-invalid=true] { border-color: var(--color-alerte); }
@@ -54,6 +57,10 @@
   .ajout .mot { max-width: 0; overflow: hidden; opacity: 0; margin-right: -.5rem; white-space: nowrap; transition: max-width .45s var(--ease-luxe), opacity .3s, margin .45s var(--ease-luxe); }
   @media (hover: hover) { .ajout { opacity: 0; transform: translateY(6px); transition: opacity .35s, transform .35s var(--ease-luxe), background-color .25s, color .25s; } .carte:hover .ajout, .ajout:focus-visible { opacity: 1; transform: none; } .ajout:hover .mot, .ajout:focus-visible .mot { max-width: 7rem; opacity: 1; margin-right: 0; } }
 
+  /* Loupe : la photo grandit sous le curseur, à l'endroit visé. */
+  @media (hover: hover) and (pointer: fine) { .loupe img { transition: transform .5s var(--ease-luxe); transform-origin: var(--x, 50%) var(--y, 50%); } .loupe:hover img { transform: scale(1.9); } }
+  .carte .dos { position: absolute; inset: 0; opacity: 0; transition: opacity .6s; } @media (hover: hover) { .carte:hover .dos { opacity: 1; } }
+
   .vis { animation: vis linear both; animation-timeline: view(); animation-range: entry 5% entry 45%; }
   @supports not (animation-timeline: view()) { .vis { animation: none; } }
   /* Onglets du gestionnaire : seul défilement horizontal conservé, sur petit écran. */
@@ -62,16 +69,17 @@
   .rubriques a { display: flex; flex: none; align-items: center; gap: .6rem; min-height: 2.75rem; padding: 0 1.05rem; border-radius: .5rem; font-size: .96875rem; color: var(--color-pierre); white-space: nowrap; transition: background-color .2s, color .2s; } .rubriques a:hover { color: var(--color-noir); background: var(--color-ivoire); } .rubriques a[aria-current=page] { background: var(--color-noir); color: #fff; font-weight: 500; }
   .onglets { display: flex; gap: .25rem; overflow-x: auto; scrollbar-width: none; } .onglets::-webkit-scrollbar { display: none; } .onglets > * { flex: none; }
   dialog { margin: 0; max-width: none; max-height: none; color: inherit; } dialog::backdrop { background: rgb(10 10 10 / .6); }
-  dialog.tiroir[open] { animation: tiroir .45s var(--ease-luxe); } dialog.menu[open] { animation: menu .4s var(--ease-luxe); } dialog[open]::backdrop { animation: voile .35s; }
+  dialog.tiroir[open] { animation: tiroir .45s var(--ease-luxe); } dialog.recherche[open] { animation: volet .4s var(--ease-luxe); } dialog.menu[open] { animation: menu .4s var(--ease-luxe); } dialog[open]::backdrop { animation: voile .35s; }
 }
 @keyframes vis { from { opacity: .25; transform: translateY(26px); } to { opacity: 1; transform: none; } }
-@keyframes tiroir { from { transform: translateX(100%); } } @keyframes menu { from { transform: translateX(-100%); } } @keyframes voile { from { opacity: 0; } }
+@keyframes tiroir { from { transform: translateX(100%); } } @keyframes volet { from { transform: translateY(-2rem); opacity: 0; } } @keyframes menu { from { transform: translateX(-100%); } } @keyframes voile { from { opacity: 0; } }
 @keyframes nom { from { opacity: 0; transform: translateY(10px); filter: blur(3px); } } @keyframes entree { from { opacity: 0; transform: translateY(18px); } }
 @media print { .no-print { display: none !important; } body { background: #fff; } }
 @layer components {
   .abtn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; padding: .5rem 1.1rem; border-radius: .5rem; border: 1px solid #cfcac0; background: #fff; color: var(--color-noir); font-size: .9375rem; font-weight: 500; line-height: 1.2; white-space: nowrap; transition: background-color .2s, border-color .2s; }
   .abtn:hover:not(:disabled) { background: var(--color-ivoire); border-color: var(--color-or); } .abtn:disabled { opacity: .5; }
   .abtn-p { background: var(--color-noir); border-color: var(--color-noir); color: var(--color-ivoire); } .abtn-p:hover:not(:disabled) { background: var(--color-or-fonce); border-color: var(--color-or-fonce); }
+  .barre { position: sticky; bottom: 0; z-index: 10; display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: 1.75rem; padding: .875rem 1.25rem; border: 1px solid var(--color-trait); border-radius: .75rem .75rem 0 0; background: #fff; box-shadow: 0 -8px 24px rgb(10 10 10 / .06); }
   .abtn-d { color: var(--color-alerte); } .abtn-d:hover:not(:disabled) { background: #f5dcd6; border-color: var(--color-alerte); }
   .aicon { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: .5rem; color: var(--color-pierre); } .aicon:hover:not(:disabled) { background: var(--color-ivoire); color: var(--color-noir); } .aicon:disabled { opacity: .3; }
   .modal { inset: 0; margin: auto; width: min(44rem, calc(100vw - 1.5rem)); max-height: min(92dvh, 60rem); overflow-y: auto; border-radius: 1rem; background: #fff; padding: clamp(1.25rem, 3vw, 2.25rem); } .modal[open] { animation: entree .3s var(--ease-luxe); }

@@ -79,3 +79,9 @@ npm run test:e2e             # serveur local et base jetable uniquement
 ## Domaine glaminside.com
 
 Rien n'est modifié à ce jour. Une fois la propriété vérifiée : ajouter le domaine au projet Vercel, recopier chez le registraire les enregistrements DNS affichés par Vercel, définir `SITE_URL=https://glaminside.com`, puis redéployer.
+
+## Sauvegarde et restauration
+
+Chaque nuit, Vercel appelle `/api/cron/sauvegarde` (secret `CRON_SECRET`) : toutes les données sont copiées, relues et vérifiées dans le stockage privé, hors de Neon. Le propriétaire peut aussi en faire une et la télécharger dans Paramètres › Sauvegardes.
+
+Pour restaurer : créer une base vide, lancer `TARGET_POSTGRES_URL=… node scripts/restaurer.mjs fichier.json.gz`, redéfinir le code avec `npm run admin:code`, puis remplacer `POSTGRES_URL` dans Vercel et redéployer. La base d'origine n'est jamais touchée.

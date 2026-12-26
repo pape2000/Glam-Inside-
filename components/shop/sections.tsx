@@ -6,6 +6,7 @@ import type { Section } from "@/lib/section-types";
 import { Icon, Img, Price } from "@/components/ui";
 import { filled, NO_COVER, type Cover } from "@/lib/cover";
 import { ProductCard } from "./card";
+import { Arrivages } from "./arrivages";
 import { CoverVideo } from "./cover";
 import { Defile, type Piece } from "./defile";
 import { Carousel, Newsletter } from "./section-client";
@@ -42,6 +43,9 @@ const Row = ({ items, c, wa }: { items: Card[]; c: C; wa: string }) => {
       <div aria-hidden="true" className="hidden md:block lg:col-span-2" />
     </div></Shell>
   );
+  if (c.layout === "liste" && items.length >= 4) { const l = items.slice(0, 6); return (
+    <Shell c={c}><div className="wrap"><Head c={c} wa={wa} /><Arrivages items={l.map((p) => ({ id: p.id, slug: p.slug, name: p.name, kind: p.kind, price: p.price, compare_at: p.compare_at, image_id: p.image_id }))} />
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-3 md:gap-x-6 lg:hidden">{l.map((p) => <li key={p.id}><ProductCard p={p} sizes="(min-width: 768px) 30vw, 46vw" /></li>)}</ul></div></Shell>); }
   const big = c.layout === "editoriale" && items.length >= 5;
   return (
     <Shell c={c}><div className="wrap"><Head c={c} wa={wa} />
@@ -155,7 +159,7 @@ export async function sectionItems(s: Section, seen: number[] = []): Promise<Car
   if (!["products", "new", "bestsellers", "promotions", "featured"].includes(s.type)) return [];
   if (c.products?.length) { const l = await pickProducts({ ids: c.products }); return s.type === "products" && c.onlyAvailable ? l.filter((p) => p.available) : l; }
   if (s.type === "promotions" && c.layout === "defile" && c.pieces?.length) { const ids = [...new Set((c.pieces as RawPiece[]).flatMap((r) => r.product ?? []))]; return ids.length ? (await pickProducts({ ids })).filter((p) => p.available) : []; }
-  const limit = c.layout === "editoriale" ? 5 : c.layout === "defile" ? Math.max(6, c.limit ?? 8) : c.limit;
+  const limit = c.layout === "editoriale" ? 5 : c.layout === "liste" ? 6 : c.layout === "defile" ? Math.max(6, c.limit ?? 8) : c.limit;
   return pickProducts(s.type === "products" ? { category: c.category, limit, onlyAvailable: c.onlyAvailable, exclude: seen } : { mode: s.type === "new" ? "new" : s.type === "bestsellers" ? "best" : s.type === "promotions" ? "promo" : "default", limit, onlyAvailable: s.type === "featured", exclude: s.type === "bestsellers" ? [] : seen });
 }
 /** Page d'accueil complète, sections résolues dans l'ordre. */

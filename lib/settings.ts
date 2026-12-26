@@ -1,7 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { cleanCover, NO_COVER, type Cover } from "./cover";
-import { dbReady, sql } from "./db";
+import { dbReady, relire, sql } from "./db";
 
 export type Brand = { name: string; slogan: string; logo: string | null; mark: string | null; favicon: string | null; announcement: string; about: string };
 export type Contact = { phone: string; whatsapp: string; email: string; address: string };
@@ -28,6 +28,6 @@ export async function readSettings(): Promise<SiteSettings> {
 }
 /** Le cache de Vercel survit aux déploiements : l'identifiant du déploiement dans la clé évite d'afficher d'anciennes données après une migration. */
 export const release = process.env.VERCEL_DEPLOYMENT_ID ?? "local";
-export const getSettings = unstable_cache(readSettings, ["settings", release], { tags: ["site"], revalidate: 3600 });
+export const getSettings = unstable_cache(() => relire(readSettings), ["settings", release], { tags: ["site"], revalidate: 3600 });
 export const siteUrl = () =>
   (process.env.SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`) || "http://localhost:3000").replace(/\/$/, "");

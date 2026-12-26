@@ -1,4 +1,4 @@
-import { getCategories, pickProducts } from "@/lib/shop";
+import { getCategories, pickProducts, type Category } from "@/lib/shop";
 import { getSettings } from "@/lib/settings";
 import { dbReady } from "@/lib/db";
 import { Header } from "@/components/shop/header";
@@ -8,7 +8,7 @@ import { Analytics } from "@/components/shop/analytics";
 
 export default async function ShopLayout({ children }: { children: React.ReactNode }) {
   const [s, cats, promo] = await Promise.all([getSettings(), getCategories(), pickProducts({ mode: "promo", limit: 1 })]);
-  const slim = (c: { name: string; slug: string }) => ({ name: c.name, slug: c.slug });
+  const slim = (c: Category) => ({ name: c.name, slug: c.slug, count: c.count, image: c.image_id, about: c.description });
   return (
     <div style={{ "--haut": s.brand.announcement ? "7.35rem" : "4.8rem" } as React.CSSProperties}>
       <a href="#contenu" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:bg-noir focus:px-5 focus:py-3 focus:text-ivoire">Aller au contenu</a>

@@ -43,7 +43,7 @@ try {
     });
     for (const t of tables) { const x = await print(src, t), y = await print(dst, t), same = x.n === y.n && x.h === y.h; if (!same) bad++; console.log(same ? "  identique" : "  DIFFÉRENT", t, x.n, y.n); }
   }
-  const files = [...(await dst`select storage_key k, mime m from media where storage_key is not null`), ...(await dst`select storage_key k, mime m from videos`)], lost = []; let i = 0, ok = 0;
+  const files = [...(await dst`select storage_key k, mime m from media where storage_key is not null`), ...(await dst`select storage_key k, mime m from videos`), ...(await dst`select storage_key k, 'application/gzip' m from backups`)], lost = []; let i = 0, ok = 0;
   await Promise.all(Array.from({ length: 6 }, async () => { while (i < files.length) { const f = files[i++]; try { const a = await from.get(f.k); if (!a) throw new Error("absent de la source"); await to.put(f.k, a, f.m); const b = await to.get(f.k); if (!b || sha(a) !== sha(b)) throw new Error("copie différente"); ok++; } catch (e) { lost.push(`${f.k} : ${e.message}`); } } }));
   console.log(`[migration] fichiers identiques : ${ok} sur ${files.length}`); lost.slice(0, 20).forEach((l) => console.log("  échec", l));
   if (bad || lost.length) { console.log("[migration] INCOMPLÈTE : ne basculez pas Vercel."); process.exitCode = 1; } else console.log("[migration] complète et vérifiée.");

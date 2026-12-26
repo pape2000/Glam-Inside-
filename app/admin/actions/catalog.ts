@@ -188,3 +188,10 @@ export async function searchProducts(q: string, ids?: number[]): Promise<{ id: n
   const r = await sql`select id, name, price, image_id, status from product_cards where ${ids ? sql`id = any(${list})` : sql`status not in ('deleted','archived') ${words.length ? sql`and search_text like all(${words})` : sql``}`} order by ${ids ? sql`array_position(${list}::bigint[], id)` : sql`featured desc, name`} limit ${ids ? 500 : 12}`;
   return r.map((x) => ({ id: x.id, name: x.name, price: x.price, image_id: x.image_id, status: x.status }));
 }
+/** Quantité changée depuis la liste. Un produit marqué « Épuisé » à la main le reste : seul son état le remet en vente. */
+export const setStock = async (id: number, raw: string): Promise<Result> => act(async (a) => {
+  const n = optInt(raw, "Quantité"); if (n !== null && n > 1e6) throw new ShopError("Quantité trop élevée.");
+  const [p] = await sql`update products set stock = ${n}, updated_at = now() where id = ${Number(id)} and status <> 'deleted' and not exists (select 1 from product_variants v where v.product_id = products.id) returning name`;
+  if (!p) throw new ShopError("Ce produit a des variantes : son stock se règle dans sa fiche.");
+  await logActivity(a, "stock", "produit", id, `${p.name} : ${n ?? "non suivi"}`); return `${p.name} : ${n === null ? "stock non suivi" : `${n} en stock`}.`;
+});

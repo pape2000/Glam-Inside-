@@ -1,6 +1,6 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
-import { dbReady, sql } from "./db";
+import { dbReady, relire, sql } from "./db";
 import { fold, type Feature } from "./catalogue";
 import { isEligible, promotionBlocker, unitDiscount, type Promotion, type Zone } from "./pricing";
 import { release } from "./settings";
@@ -15,7 +15,7 @@ export type VariantOption = { typeId: number; type: string; display: string; id:
 export type Variant = { id: number; name: string; price: number | null; stock: number | null; options: VariantOption[] };
 export type Product = Card & { description: string; features: Feature[]; stock: number | null; sku: string | null; images: { id: string; alt: string }[]; variants: Variant[]; related: Card[]; suggested: Card[]; crumbs: { name: string; slug: string }[] };
 
-const cached = <A extends unknown[], R>(name: string, fn: (...a: A) => Promise<R>) => unstable_cache(fn, [name, release], { tags: ["catalog"], revalidate: 300 });
+const cached = <A extends unknown[], R>(name: string, fn: (...a: A) => Promise<R>) => unstable_cache((...a: A) => relire(() => fn(...a)), [name, release], { tags: ["catalog"], revalidate: 300 });
 const cols = () => sql`id, slug, name, kind, price, compare_at, available, image_id, image2_id, category_ids, tags, variant_count`;
 const visible = () => sql`status in ('published','sold_out')`;
 const newest = () => sql`published_at desc nulls last, case when external_id ~ '^[0-9]{1,18}$' then external_id::bigint end desc nulls last, id desc`;
@@ -32,7 +32,7 @@ export async function loadPromotions(where: "automatic" | { code: string }): Pro
     minAmount: r.min_amount, appliesTo: r.applies_to, productIds: r.inc.map(Number), excludedIds: r.exc.map(Number), categoryIds: r.cat.map(Number),
   }));
 }
-const autoPromos = unstable_cache(() => loadPromotions("automatic"), ["auto-promos", release], { tags: ["catalog"], revalidate: 60 });
+const autoPromos = unstable_cache(() => relire(() => loadPromotions("automatic")), ["auto-promos", release], { tags: ["catalog"], revalidate: 60 });
 
 /** Affiche sur les cartes le prix réellement obtenu grâce aux promotions automatiques sans condition de montant. */
 async function withPromos<T extends Card>(cards: T[]): Promise<T[]> {
@@ -47,12 +47,16 @@ async function withPromos<T extends Card>(cards: T[]): Promise<T[]> {
 export const getCategories = cached("categories", async (): Promise<Category[]> => {
   if (!dbReady) return [];
   // Sans image choisie, on retient une photo nette sur fond clair uni : elle se cadre bien dans tous les formats.
-  const rows = await sql<Omit<Category, "children">[]>`
-    select k.*, coalesce((m.frame->>'c')::boolean, false) image_clear from (select c.id, c.parent_id, c.name, c.slug, c.description, c.position,
-      coalesce(c.image_id, (select p.image_id from product_cards p join media x on x.id = p.image_id where ${visible()} and c.id = any(p.category_ids) order by available desc, coalesce((x.frame->>'c')::boolean, false) desc, x.width >= 700 desc, featured desc, p.price desc, p.id limit 1)) image_id,
+  const rows = await sql<(Omit<Category, "children"> & { picks: { id: string; c: boolean }[] })[]>`
+    select c.id, c.parent_id, c.name, c.slug, c.description, c.image_id, coalesce((m.frame->>'c')::boolean, false) image_clear,
+      (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'c', t.c) order by t.r), '[]') from (select x.id, coalesce((x.frame->>'c')::boolean, false) c, row_number() over (order by available desc, coalesce((x.frame->>'c')::boolean, false) desc, x.width >= 700 desc, featured desc, p.price desc, p.id) r
+        from product_cards p join media x on x.id = p.image_id where ${visible()} and c.id = any(p.category_ids) order by r limit 12) t) picks,
       (select count(*)::int from product_cards p where ${visible()} and c.id = any(p.category_ids)) as count
-    from categories c where c.active) k left join media m on m.id = k.image_id order by k.position, k.id`;
-  const nodes = rows.map((r) => ({ ...r, children: [] as Category[] }));
+    from categories c left join media m on m.id = c.image_id where c.active order by c.position, c.id`;
+  // Les catégories principales choisissent d'abord ; un rayon ne reprend pas une photo déjà montrée.
+  const used = new Set<string>(rows.flatMap((r) => (r.image_id ? [r.image_id] : [])));
+  for (const r of [...rows.filter((x) => !x.parent_id), ...rows.filter((x) => x.parent_id)]) if (!r.image_id) { const p = (r.parent_id ? r.picks.find((x) => !used.has(x.id)) : null) ?? r.picks[0]; if (p) { r.image_id = p.id; r.image_clear = p.c; used.add(p.id); } }
+  const nodes = rows.map((r) => ({ ...r, picks: undefined, children: [] as Category[] }));
   const by = new Map(nodes.map((n) => [n.id, n]));
   for (const n of nodes) if (n.parent_id) by.get(n.parent_id)?.children.push(n);
   // Une catégorie vide n'est jamais proposée au visiteur.
@@ -126,12 +130,12 @@ export const getProduct = cached("product", async (slug: string): Promise<Produc
 
 export const getZones = unstable_cache(async (): Promise<Zone[]> => {
   if (!dbReady) return [];
-  return (await sql`select id, name, areas, fee, free_from, delay, on_call from delivery_zones where active order by position, id`)
+  return (await relire(() => sql`select id, name, areas, fee, free_from, delay, on_call from delivery_zones where active order by position, id`.then((r) => [...r])))
     .map((z) => ({ id: z.id, name: z.name, areas: z.areas, fee: z.fee, freeFrom: z.free_from, delay: z.delay, onCall: z.on_call }));
 }, ["zones", release], { tags: ["catalog"], revalidate: 300 });
 
 export const getPublishedSections = unstable_cache(async () => {
   if (!dbReady) return [];
-  const [r] = await sql`select snapshot from section_publications order by id desc limit 1`;
+  const [r] = await relire(() => sql`select snapshot from section_publications order by id desc limit 1`.then((x) => [...x]));
   return (r?.snapshot ?? []) as { id: string; type: string; name: string; content: Record<string, unknown>; enabled: boolean }[];
 }, ["sections", release], { tags: ["site"], revalidate: 3600 });

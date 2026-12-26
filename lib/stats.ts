@@ -45,3 +45,12 @@ export async function setupState() {
   const [r] = await sql`select (select count(*)::int from delivery_zones where active) zones, (select count(*)::int from delivery_zones where active and not on_call) priced, (select count(*)::int from media where storage_key is null) photos, (select count(*)::int from products where status in ('published','sold_out')) products`;
   return r as unknown as { zones: number; priced: number; photos: number; products: number };
 }
+/** Ce qui attend une action du propriétaire, quelle que soit la période affichée. */
+export async function aFaire() {
+  const [orders, low, [n]] = await Promise.all([
+    sql`select o.id, o.customer_name name, o.phone, o.total, o.created_at, o.status, (select sum(quantity)::int from order_items where order_id = o.id) pieces from orders o where status in ('pending','confirmed','preparing','shipped') order by created_at limit 5`,
+    sql`select id, name, stock, image_id from product_cards where status = 'published' and variant_count = 0 and stock between 1 and 2 order by stock, sales_count desc, featured desc, price desc limit 5`,
+    sql`select count(*) filter (where stock between 1 and 2 and variant_count = 0)::int low, count(*) filter (where not available)::int out from product_cards where status in ('published','sold_out')`,
+  ]);
+  return { orders: orders.map((o) => ({ id: o.id as number, name: o.name as string, phone: o.phone as string, total: o.total as number, at: o.created_at as Date, status: o.status as string, pieces: o.pieces as number })), low: low.map((p) => ({ id: p.id as number, name: p.name as string, stock: p.stock as number, image: p.image_id as string | null })), lowCount: n.low as number, out: n.out as number };
+}

@@ -7,6 +7,7 @@ import { Icon, src } from "@/components/ui";
 import { formatPrice } from "@/lib/pricing";
 import { listMedia, searchProducts, uploadMedia, type MediaHit } from "@/app/admin/actions/catalog";
 
+import { Command } from "./command";
 /* Notifications */
 type Toast = { id: number; text: string; bad: boolean };
 let push: (t: Omit<Toast, "id">) => void = () => {};
@@ -24,24 +25,24 @@ export function Sidebar({ nav, user, logout, shopUrl }: { nav: Nav[]; user: { na
   const path = usePathname(), dlg = useRef<HTMLDialogElement>(null);
   useEffect(() => dlg.current?.close(), [path]);
   const on = (h: string) => (h === "/admin" ? path === h : path.startsWith(h));
-  const body = (
+  const body = (kbd: boolean) => (
     <div className="flex h-full flex-col">
       <Link href="/admin" className="block px-7 pb-6 pt-7"><img src="/brand/mark.png" alt="Glam’Inside, gestionnaire" width={259} height={182} className="h-10 w-auto object-contain" /></Link>
-      <nav aria-label="Gestionnaire" className="flex-1 overflow-y-auto px-4"><ul className="space-y-0.5">{nav.map((n) => (
+      <div className="px-4 pb-4"><Command className={`${kbd ? "raccourci " : ""}flex min-h-11 w-full items-center gap-3.5 rounded-lg border border-ivoire/20 px-3.5 text-ivoire/80 transition-colors hover:border-ivoire/50 hover:text-ivoire`} /></div><nav aria-label="Gestionnaire" className="flex-1 overflow-y-auto px-4"><ul className="space-y-0.5">{nav.map((n) => (
         <li key={n.href}><Link href={n.href} aria-current={on(n.href) ? "page" : undefined} className="flex min-h-11 items-center gap-3.5 rounded-lg px-3.5 text-ivoire/80 hover:bg-ivoire/8 hover:text-ivoire aria-[current=page]:bg-white aria-[current=page]:font-medium aria-[current=page]:text-noir"><Icon name={n.icon} className="size-5 flex-none" /><span className="flex-1">{n.label}</span>{!!n.badge && <span className="rounded-md bg-current/15 px-1.5 text-sm tabular-nums">{n.badge}</span>}</Link></li>))}</ul></nav>
       <div className="border-t border-ivoire/15 p-4"><a href={shopUrl} target="_blank" className="flex min-h-11 items-center gap-3 rounded-lg px-3.5 text-ivoire/80 hover:bg-ivoire/8 hover:text-ivoire"><Icon name="external" />Voir la boutique</a><form action={logout}><button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3.5 text-left text-ivoire/80 hover:bg-ivoire/8 hover:text-ivoire"><Icon name="out" /><span className="min-w-0"><span className="block leading-tight">Se déconnecter</span><span className="block truncate text-[.8125rem] text-ivoire/60">{user.name}</span></span></button></form></div>
     </div>
   );
   return (
     <>
-      <aside className="no-print fixed inset-y-0 left-0 z-20 hidden w-68 bg-noir text-ivoire lg:block">{body}</aside>
-      <div className="no-print sticky top-0 z-20 flex h-16 items-center justify-between bg-noir px-4 text-ivoire lg:hidden"><button onClick={() => dlg.current?.showModal()} aria-label="Ouvrir le menu" className="grid size-12 place-items-center"><Icon name="menu" className="size-6" /></button><img src="/brand/mark.png" alt="Glam’Inside" width={259} height={182} className="h-8 w-auto object-contain" /><a href={shopUrl} target="_blank" aria-label="Voir la boutique" className="grid size-12 place-items-center"><Icon name="external" /></a></div>
-      <dialog ref={dlg} aria-label="Menu du gestionnaire" className="menu fixed inset-y-0 left-0 h-dvh w-[min(19rem,86vw)] bg-noir text-ivoire" onClick={(e) => e.target === dlg.current && dlg.current.close()}>{body}</dialog>
+      <aside className="no-print fixed inset-y-0 left-0 z-20 hidden w-68 bg-noir text-ivoire lg:block">{body(true)}</aside>
+      <div className="no-print sticky top-0 z-20 flex h-16 items-center justify-between bg-noir px-4 text-ivoire lg:hidden"><button onClick={() => dlg.current?.showModal()} aria-label="Ouvrir le menu" className="grid size-12 place-items-center"><Icon name="menu" className="size-6" /></button><img src="/brand/mark.png" alt="Glam’Inside" width={259} height={182} className="h-8 w-auto object-contain" /><Command className="grid size-12 place-items-center" /></div>
+      <dialog ref={dlg} aria-label="Menu du gestionnaire" className="menu fixed inset-y-0 left-0 h-dvh w-[min(19rem,86vw)] bg-noir text-ivoire" onClick={(e) => e.target === dlg.current && dlg.current.close()}>{body(false)}</dialog>
     </>
   );
 }
 /* Formulaires */
-export function ActionForm({ action, children, className, onDone, goto, submit = "Enregistrer", foot }: { action: (p: Result, f: FormData) => Promise<Result>; children: ReactNode; className?: string; onDone?: (r: Result) => void; goto?: string; submit?: string; foot?: ReactNode }) {
+export function ActionForm({ action, children, className, onDone, goto, submit = "Enregistrer", foot, sticky, wait }: { action: (p: Result, f: FormData) => Promise<Result>; children: ReactNode; className?: string; onDone?: (r: Result) => void; goto?: string; submit?: string; foot?: ReactNode; sticky?: boolean; wait?: string }) {
   const [res, setRes] = useState<Result>({}), [busy, start] = useTransition(), router = useRouter();
   // Le résultat est traité ici, et non dans un effet : l'enregistrement peut remonter le formulaire.
   const run = (f: FormData) => start(async () => {
@@ -49,7 +50,7 @@ export function ActionForm({ action, children, className, onDone, goto, submit =
     toast(r); setRes(r); if (r.ok) { onDone?.(r); if (goto) router.push(goto.replace(":id", String(r.id ?? ""))); }
   });
   // onSubmit plutôt que action : React ne vide pas les champs quand le serveur signale une erreur.
-  return <form className={className} onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(f); }}>{children}{res.error && <p role="alert" className="mt-5 rounded-lg bg-[#f5dcd6] px-4 py-3 text-[.9375rem]">{res.error}</p>}<div className="mt-7 flex flex-wrap items-center gap-3"><button className="abtn abtn-p" disabled={busy}>{busy ? "Enregistrement…" : submit}</button>{foot}</div></form>;
+  return <form className={className} onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); run(f); }}>{children}{res.error && <p role="alert" className="mt-5 rounded-lg bg-[#f5dcd6] px-4 py-3 text-[.9375rem]">{res.error}</p>}<div className={sticky ? "barre" : "mt-7 flex flex-wrap items-center gap-3"}><button className="abtn abtn-p" disabled={busy || !!wait}>{busy ? "Enregistrement…" : wait || submit}</button>{foot}</div></form>;
 }
 export function Act({ run, children, className = "abtn", label, confirm, typed, title, goto }: { run: (typed: string) => Promise<Result>; children: ReactNode; className?: string; label?: string; confirm?: ReactNode; typed?: string; title?: string; goto?: string }) {
   const [busy, start] = useTransition(), d = useRef<HTMLDialogElement>(null), router = useRouter(), [v, setV] = useState("");

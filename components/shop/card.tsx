@@ -9,7 +9,7 @@ export function ProductCard({ p, sizes = "(min-width: 1280px) 21vw, (min-width: 
   return (
     <article className="carte group relative flex h-full flex-col">
       <div className="photo cadre-s aspect-square">
-        <Link href={`/produit/${p.slug}`} tabIndex={-1} aria-hidden="true" className="block h-full"><Img framed id={p.image_id} alt={p.name} sizes={sizes} priority={priority} className={`zoom ${p.available ? "" : "opacity-50"}`} /></Link>
+        <Link href={`/produit/${p.slug}`} tabIndex={-1} aria-hidden="true" className="block h-full"><Img framed id={p.image_id} alt={p.name} sizes={sizes} priority={priority} className={`zoom ${p.available ? "" : "opacity-50"}`} />{p.available && p.image2_id && <Img framed id={p.image2_id} alt="" sizes={sizes} className="dos max-md:hidden" />}</Link>
         <div className="pointer-events-none absolute left-3 top-3 flex flex-col items-start gap-1.5">{!p.available ? <Badge tone="blanc">Épuisé</Badge> : p.tags.slice(0, 2).map((t) => <Badge key={t.id} tone={t.tone}>{t.name}</Badge>)}</div>
         {p.available && <QuickAdd id={p.id} name={p.name} slug={p.slug} price={p.price} options={p.variant_count > 0} />}
       </div>
