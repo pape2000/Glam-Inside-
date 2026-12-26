@@ -3,39 +3,63 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/ui";
-import { formatPrice, matchZones } from "@/lib/pricing";
+import { formatPrice, matchZones, plain, type Zone } from "@/lib/pricing";
 import { submitOrder, type CheckoutResult } from "@/app/(shop)/commande/actions";
-import { Lines, PromoCode, Totals } from "./cart-ui";
+import { Lines, PromoCode, Totals, Undo, Vide } from "./cart-ui";
 import { refreshCart, useCart } from "./store";
 import { track, visitId } from "./track";
 
-const Load = () => <div className="wrap py-24" role="status"><div className="h-10 w-64 animate-pulse rounded bg-champagne/60" /><div className="mt-10 h-40 animate-pulse rounded bg-champagne/40" /><span className="sr-only">Chargement du panier</span></div>;
-const Empty = () => <div className="wrap grid min-h-[60vh] place-content-center gap-8 py-20 text-center"><h1 className="t2">Votre panier est vide</h1><Link href="/collections" className="btn btn-noir mx-auto">Découvrir les collections</Link></div>;
+const Load = () => <div className="wrap py-14 md:py-20" role="status"><div className="h-12 w-64 animate-pulse rounded bg-champagne/60" /><div className="mt-10 grid gap-12 lg:grid-cols-[1.5fr_1fr] lg:gap-20"><div className="space-y-7">{[0, 1].map((i) => <div key={i} className="grid grid-cols-[6.5rem_1fr] gap-5 sm:grid-cols-[10.5rem_1fr]"><div className="cadre-s aspect-square animate-pulse bg-champagne/45" /><div className="space-y-3 pt-2"><div className="h-4 w-1/2 animate-pulse rounded bg-champagne/60" /><div className="h-4 w-1/4 animate-pulse rounded bg-champagne/45" /></div></div>)}</div><div className="cadre-s h-72 animate-pulse bg-champagne/40" /></div><span className="sr-only">Chargement du panier</span></div>;
+const Empty = () => <div className="wrap grid min-h-[62vh] place-content-center gap-8 py-20"><Undo className="mx-auto w-full max-w-md" /><Vide h="h1" /></div>;
 
-export function CartPage() {
-  const { cart, error } = useCart();
-  if (!cart) return <Load />; if (!cart.lines.length) return <Empty />;
+export function CartPage({ facts }: { facts: string[] }) {
+  const { cart, error, sync } = useCart(), main = useRef<HTMLDivElement>(null), [vu, setVu] = useState(true), full = !!cart?.lines.length;
+  // Sur téléphone, le total et le bouton restent sous le pouce tant que ceux du récapitulatif sont hors de l'écran.
+  useEffect(() => { const el = main.current; if (!el) return; const o = new IntersectionObserver(([e]) => setVu(e.isIntersecting)); o.observe(el); return () => o.disconnect(); }, [full]);
+  if (!cart) return <Load />; if (!full) return <Empty />;
+  const stop = cart.lines.some((l) => !l.available), go = stop ? <p role="status" className="rounded-md bg-white/10 px-4 py-3 text-[.9375rem]">Ajustez les articles signalés pour continuer.</p> : <Link href="/commande" className="btn btn-noir w-full">Passer la commande</Link>;
   return (
-    <div className="wrap py-12 md:py-20"><h1 className="t1">Votre panier</h1>{error && <p role="alert" className="mt-6 rounded-md bg-champagne px-5 py-3">{error}</p>}
-      <div className="mt-10 grid gap-12 lg:grid-cols-[1.5fr_1fr] lg:gap-20"><Lines cart={cart} />
-        <aside aria-label="Récapitulatif" className="cadre-s h-fit space-y-7 bg-ivoire p-7 md:p-9 lg:sticky lg:top-28"><PromoCode cart={cart} /><Totals cart={cart} /><Link href="/commande" className="btn btn-noir w-full">Commander</Link></aside></div>
+    <div className="wrap pb-20 pt-10 md:pb-28 md:pt-16">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3 border-b border-noir pb-6 md:pb-8"><h1 className="t1">Votre panier</h1><Link href="/collections" className="mb-1 inline-flex min-h-11 items-center max-sm:hidden"><span className="lien">Continuer mes achats</span></Link></div>
+      {error && <p role="alert" className="mt-5 rounded-md bg-champagne px-5 py-3">{error}</p>}<Undo className="[&>p]:mt-5" />
+      <div className="grid gap-10 pt-1 lg:grid-cols-[1.55fr_1fr] lg:gap-20"><div><Lines cart={cart} /><Link href="/collections" className="inline-flex min-h-11 items-center border-trait sm:hidden"><span className="lien">Continuer mes achats</span></Link></div>
+        <aside aria-label="Récapitulatif" className="sombre cadre h-fit bg-noir p-5 text-ivoire xs:p-6 sm:p-9 lg:sticky lg:top-28 lg:mt-7"><h2 className="t3 text-or-clair">Récapitulatif</h2>
+          <div className="mt-6"><Totals cart={cart} /></div><div className="my-6 border-y border-ivoire/18 py-3"><PromoCode cart={cart} /></div><div ref={main}>{go}</div>
+          {facts.length > 0 && <ul className="mt-6 space-y-2.5 text-[.9375rem] text-ivoire/80">{facts.map((f) => <li key={f} className="flex gap-3"><Icon name="check" className="mt-1 size-4 flex-none text-or-clair" />{f}</li>)}</ul>}</aside></div>
+      <div aria-hidden={vu || stop} inert={vu || stop} className={`no-print fixed inset-x-0 bottom-0 z-20 flex items-center justify-between gap-4 border-t border-or/50 bg-blanc px-5 pb-[max(.75rem,env(safe-area-inset-bottom))] pt-3 transition-transform duration-300 ease-luxe lg:hidden ${vu || stop ? "translate-y-full" : ""}`}><span className="leading-tight"><span className="block text-sm text-pierre">Total hors livraison</span><span className={`font-display text-xl tabular-nums transition-opacity ${sync ? "opacity-55" : ""}`}>{formatPrice(cart.total)}</span></span><Link href="/commande" className="btn btn-noir !px-6">Commander</Link></div>
     </div>
   );
 }
 type M = { id: string; label: string; hint: string };
-/** Commande en une page : nom, téléphone, adresse, livraison, moment facultatif. Rien d'autre n'est demandé. */
+const PEU = 6;
+/** Toutes les zones actives du gestionnaire, visibles d'emblée. La recherche n'apparaît que si la liste est longue, et reste facultative. */
+function Zones({ zones, zone, near, pick, err }: { zones: Zone[]; zone: number | null; near: number[]; pick: (id: number) => void; err?: string }) {
+  const [q, setQ] = useState(""), w = plain(q).trim(), long = zones.length > PEU;
+  const list = (w ? zones.filter((z) => [z.name, ...z.areas].some((x) => plain(x).includes(w))) : [...zones].sort((a, b) => (long ? Number(near.includes(b.id)) - Number(near.includes(a.id)) : 0)));
+  return (
+    <fieldset className="mt-8"><legend className="etiq !text-base">Livraison</legend>
+      {long && <div className="relative mb-3"><Icon name="search" className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-pierre" /><input type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && e.preventDefault()} aria-label="Rechercher une zone de livraison (facultatif)" placeholder="Rechercher un quartier ou une ville (facultatif)" autoComplete="off" className="champ !pl-12" /></div>}
+      <div role="radiogroup" aria-label="Livraison" aria-describedby="zone-e" className={`grid gap-2.5 ${long ? "max-h-[27rem] overflow-y-auto overscroll-contain p-0.5" : ""}`}>{list.map((z) => (
+        <label key={z.id} className="grid min-h-[4.25rem] grid-cols-[auto_1fr_auto] items-center gap-x-4 rounded-md border border-[#c8c3b9] bg-white px-4 py-3 transition-colors hover:border-noir has-checked:border-noir has-checked:ring-1 has-checked:ring-noir has-focus-visible:outline-2 has-focus-visible:outline-or"><input type="radio" name="zone" className="size-5 accent-noir" checked={zone === z.id} aria-invalid={!!err && !zone} onChange={() => pick(z.id)} />
+          <span className="min-w-0"><span className="font-medium">{z.name}</span>{near.includes(z.id) && <span className="ml-2.5 text-sm text-or-fonce">votre adresse</span>}{(z.areas.length > 0 || z.delay) && <span className="block text-sm text-pierre">{[z.areas.join(", "), z.delay].filter(Boolean).join(" · ")}</span>}{z.onCall && <span className="block text-sm text-pierre">Nous convenons des frais avec vous par téléphone, avant l&apos;envoi.</span>}</span>
+          <span className="text-right font-medium tabular-nums">{z.onCall ? <span className="text-sm">À convenir</span> : z.fee ? formatPrice(z.fee) : "Offerte"}{!z.onCall && z.freeFrom && z.fee ? <span className="block text-sm font-normal text-pierre">offerte dès {formatPrice(z.freeFrom)}</span> : null}</span></label>))}
+        {!list.length && <p className="rounded-md bg-ivoire px-4 py-4 text-[.9375rem]">Aucune zone ne porte ce nom. <button type="button" className="min-h-11 underline underline-offset-4" onClick={() => setQ("")}>Voir toutes les livraisons</button></p>}</div>
+      <p id="zone-e" className="mt-1.5 text-sm text-alerte">{zone ? "" : err ?? ""}</p>
+    </fieldset>
+  );
+}
+/** Commande en une page : nom, téléphone, adresse, livraison, commentaire facultatif. Rien d'autre n'est demandé. */
 export function Checkout({ methods, whatsapp, phone }: { methods: M[]; whatsapp: string; phone: string }) {
-  const { cart, busy } = useCart(), router = useRouter(), [res, setRes] = useState<CheckoutResult>({}), [sending, setSending] = useState(false), form = useRef<HTMLFormElement>(null), started = useRef(false);
-  const [zone, setZone] = useState<number | null>(null), [address, setAddress] = useState(""), [all, setAll] = useState(false), chosen = useRef(false);
+  const { cart, busy, sync } = useCart(), router = useRouter(), [res, setRes] = useState<CheckoutResult>({}), [sending, setSending] = useState(false), form = useRef<HTMLFormElement>(null), started = useRef(false);
+  const [zone, setZone] = useState<number | null>(null), [address, setAddress] = useState(""), chosen = useRef(false);
   useEffect(() => { if (cart?.lines.length && !started.current) { started.current = true; track("begin_checkout", { value: cart.total }); } }, [cart]);
-  const zones = cart?.zones, ready = address.trim().length >= 3, near = zones && ready ? matchZones(address, zones) : [], shown = !zones ? [] : all || !near.length ? zones : near, only = shown.length === 1 ? shown[0].id : null, ids = shown.map((z) => z.id).join();
+  const zones = cart?.zones, near = zones && address.trim().length >= 3 ? matchZones(address, zones).map((z) => z.id) : [], auto = zones?.length === 1 ? zones[0].id : near.length === 1 ? near[0] : null, known = !zone || !zones || zones.some((z) => z.id === zone);
   const pick = (id: number | null) => { setZone(id); refreshCart(id); };
-  // Une seule livraison possible pour cette adresse : elle est choisie d'office. Un choix devenu impossible est retiré.
+  // Une zone unique, ou la seule qui corresponde à l'adresse, est proposée d'office. Dès que le client choisit lui-même, son choix ne bouge plus.
   useEffect(() => {
-    if (!ready || !zones) return;
-    const t = setTimeout(() => { if (only !== null && zone !== only) pick(only); else if (zone !== null && !ids.split(",").includes(String(zone))) { chosen.current = false; pick(null); } else if (zone !== null && only === null && !chosen.current && !all) pick(null); }, 450);
-    return () => clearTimeout(t);
-  }, [ready, only, ids, zone, all]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!zones) return; if (!known) { chosen.current = false; pick(null); return; }
+    if (chosen.current || zone === auto) return; const t = setTimeout(() => pick(auto), 350); return () => clearTimeout(t);
+  }, [auto, zone, known, !zones]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!cart) return <Load />; if (!cart.lines.length && !sending) return <Empty />;
   const err = res.fields ?? {};
   const F = ({ name, label, hint, ...p }: { name: string; label: ReactNode; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) => (
@@ -57,24 +81,15 @@ export function Checkout({ methods, whatsapp, phone }: { methods: M[]; whatsapp:
           {F({ name: "phone", label: "Numéro de téléphone", type: "tel", autoComplete: "tel", inputMode: "tel", placeholder: "77 123 45 67", hint: "Nous vous appelons pour confirmer." })}
           {F({ name: "address", label: "Adresse de livraison", autoComplete: "street-address", placeholder: "Quartier, rue ou repère, ville", value: address, onChange: (e) => setAddress(e.target.value) })}
         </div>
-        {!cart.zones.length ? <p className="cadre-s mt-6 bg-champagne px-6 py-5">Les livraisons ne sont pas encore ouvertes en ligne. Pour commander dès maintenant, {whatsapp ? <a className="underline underline-offset-4" href={`https://wa.me/${whatsapp}`}>écrivez-nous sur WhatsApp</a> : `appelez-nous au ${phone}`}.</p> : ready && (
-          <fieldset className="mt-7 [animation:entree_.45s_var(--ease-luxe)_both]"><legend className="etiq !text-base">Livraison</legend>
-            <div role="radiogroup" aria-label="Livraison" aria-describedby="zone-e" className="grid gap-2.5">{shown.map((z) => (
-              <label key={z.id} className="flex min-h-16 items-center gap-4 rounded-md border border-[#c8c3b9] bg-white px-4 py-3 transition-colors has-checked:border-noir has-checked:ring-1 has-checked:ring-noir has-focus-visible:outline-2 has-focus-visible:outline-or"><input type="radio" name="zone" className="size-5 flex-none accent-noir" checked={zone === z.id} aria-invalid={!!err.zone && !zone} onChange={() => { chosen.current = true; pick(z.id); }} />
-                <span className="flex-1"><span className="font-medium">{z.name}</span>{(z.areas.length > 0 || z.delay) && <span className="block text-sm text-pierre">{[z.areas.join(", "), z.delay].filter(Boolean).join(" · ")}</span>}</span>
-                <span className="text-right tabular-nums">{z.onCall ? <span className="text-sm">Frais confirmés<br />par téléphone</span> : z.fee ? formatPrice(z.fee) : "Offerte"}{z.freeFrom && z.fee ? <span className="block text-sm text-pierre">offerte dès {formatPrice(z.freeFrom)}</span> : null}</span></label>))}</div>
-            <p id="zone-e" className="mt-1.5 text-sm text-alerte">{zone ? "" : err.zone ?? ""}</p>
-            {!all && near.length > 0 && near.length < cart.zones.length && <button type="button" onClick={() => setAll(true)} className="mt-1 text-sm underline underline-offset-4">Voir les autres livraisons</button>}
-          </fieldset>)}
-        <div className="mt-7 max-w-md">{F({ name: "deliveryTime", label: <>Heure souhaitée <span className="font-normal text-pierre">(facultatif)</span></>, maxLength: 80, autoComplete: "off", placeholder: "Après 17 h, samedi matin…" })}</div>
+        {cart.zones.length ? <Zones zones={cart.zones} zone={zone} near={near} err={err.zone} pick={(id) => { chosen.current = true; pick(id); }} /> : <p className="cadre-s mt-8 bg-champagne px-6 py-5">Les livraisons ne sont pas encore ouvertes en ligne. Pour commander dès maintenant, {whatsapp ? <a className="underline underline-offset-4" href={`https://wa.me/${whatsapp}`}>écrivez-nous sur WhatsApp</a> : `appelez-nous au ${phone}`}.</p>}
+        <div className="mt-7"><label htmlFor="comment" className="etiq !text-base">Commentaire supplémentaire <span className="font-normal text-pierre">(facultatif)</span></label><textarea id="comment" name="comment" rows={3} maxLength={500} autoComplete="off" placeholder="Une précision sur votre commande ou votre livraison" className="champ block !text-[1.0625rem]" /></div>
         {methods.length > 1 ? <fieldset className="mt-7"><legend className="etiq !text-base">Paiement</legend><div className="grid gap-2.5">{methods.map((m, i) => <label key={m.id} className="flex min-h-16 items-center gap-4 rounded-md border border-[#c8c3b9] bg-white px-4 py-3 has-checked:border-noir has-checked:ring-1 has-checked:ring-noir"><input type="radio" name="payment" value={m.id} defaultChecked={i === 0} className="size-5 accent-noir" /><span><span className="font-medium">{m.label}</span><span className="block text-sm text-pierre">{m.hint}</span></span></label>)}</div></fieldset> : <input type="hidden" name="payment" value={methods[0]?.id ?? ""} />}
       </div>
-      <aside aria-label="Récapitulatif" className="cadre-s h-fit space-y-6 bg-ivoire p-6 md:p-9 lg:sticky lg:top-28"><h2 className="t3">Récapitulatif</h2><Lines cart={cart} />
+      <aside aria-label="Récapitulatif" className="cadre-s h-fit space-y-6 border-t-2 border-or bg-ivoire p-6 md:p-9 lg:sticky lg:top-28"><h2 className="t3">Récapitulatif</h2><Undo /><div className="!mt-1"><Lines cart={cart} serre /></div>
         <Promo cart={cart} /><Totals cart={cart} final={cart.shipping !== null} />
         {methods.length === 1 && <p className="flex items-center gap-3 border-t border-noir/15 pt-5"><Icon name="check" className="size-5 flex-none text-ok" /><span><span className="font-medium">{methods[0].label}</span><span className="block text-sm text-pierre">{methods[0].hint}</span></span></p>}
-        <p id="checkout-error" tabIndex={-1} role="alert" className={res.error ? "rounded-md bg-champagne px-4 py-3" : ""}>{res.error ?? ""}</p>
-        <button className="btn btn-noir w-full" disabled={sending || busy || !cart.zones.length || !methods.length}>{sending ? "Enregistrement…" : "Confirmer la commande"}</button>
-        <p className="text-sm text-pierre">En confirmant, vous acceptez nos <Link href="/infos/conditions" className="underline underline-offset-4">conditions de vente</Link>.</p></aside>
+        <p id="checkout-error" tabIndex={-1} role="alert" className={res.error ? "rounded-md bg-champagne px-4 py-3" : "!mt-0"}>{res.error ?? ""}</p>
+        <button className="btn btn-noir w-full" disabled={sending || busy || sync || !cart.zones.length || !methods.length}>{sending ? "Enregistrement…" : "Confirmer la commande"}</button></aside>
     </form>
   );
 }

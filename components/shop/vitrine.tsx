@@ -2,17 +2,19 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon, Price, src } from "@/components/ui";
+import { calme, useMotion } from "./motion";
 import { QuickAdd } from "./quick-add";
 
 export type Piece = { key: string; href: string; name: string; kind: string; price: number | null; compareAt: number | null; image: string; fx: number; fy: number; zoom: number; add: { id: number; slug: string; options: boolean } | null };
-const REST = 5200, W = [640, 1080, 1600];
+const W = [640, 1080, 1600];
 /**
  * Vitrine : des photographies au même format, au même cadrage, bord à bord. Elle avance d'une pièce à la fois, sans fin.
  * Défilement natif au doigt, glisser à la souris, flèches du clavier. Elle se tait dès que le visiteur s'en occupe, et reprend ensuite.
  */
 export function Vitrine({ pieces, title }: { pieces: Piece[]; title: string }) {
   const rail = useRef<HTMLUListElement>(null), n = pieces.length, [at, setAt] = useState(0), [on, setOn] = useState(true), [busy, setBusy] = useState(false), [seen, setSeen] = useState(false);
-  const raf = useRef(0), drag = useRef(0), state = useRef({ at: 0, hold: false });
+  const raf = useRef(0), drag = useRef(0), state = useRef({ at: 0 }), m = useMotion(), T = useRef(m.slide);
+  useEffect(() => { T.current = m.slide; }, [m.slide]);
   const pas = () => { const l = rail.current!.children; return (l[1] as HTMLElement).offsetLeft - (l[0] as HTMLElement).offsetLeft; };
   const lire = useCallback(() => { const r = rail.current; if (!r) return; const i = Math.round(r.scrollLeft / pas()); state.current.at = i; setAt(((i % n) + n) % n); }, [n]);
   /** Trois séries identiques se suivent : une fois à l'arrêt, on revient à celle du milieu sans que rien ne bouge à l'écran. */
@@ -20,20 +22,20 @@ export function Vitrine({ pieces, title }: { pieces: Piece[]; title: string }) {
   const aller = useCallback((d: number) => {
     const r = rail.current; if (!r) return; cancelAnimationFrame(raf.current); raf.current = 0; const p = pas(); let from = r.scrollLeft, i = Math.round(from / p) + d;
     if (i < 1 || i > 3 * n - Math.ceil(r.clientWidth / p) - 1) { const j = (i < 1 ? n : -n) * p; r.scrollLeft = from + j; from += j; i += j / p; }
-    const to = i * p, t0 = performance.now(), T = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 950; r.style.scrollSnapType = "none";
-    const go = (t: number) => { const k = Math.min(1, Math.max(0, (t - t0) / T)), e = k < .5 ? 8 * k ** 4 : 1 - (-2 * k + 2) ** 4 / 2; r.scrollLeft = from + (to - from) * e; if (k < 1) raf.current = requestAnimationFrame(go); else { raf.current = 0; r.style.scrollSnapType = ""; centrer(); } };
+    const to = i * p, t0 = performance.now(), ms = calme() ? 1 : T.current; r.style.scrollSnapType = "none";
+    const go = (t: number) => { const k = Math.min(1, Math.max(0, (t - t0) / ms)), e = k < .5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2; r.scrollLeft = from + (to - from) * e; if (k < 1) raf.current = requestAnimationFrame(go); else { raf.current = 0; r.style.scrollSnapType = ""; centrer(); } };
     raf.current = requestAnimationFrame(go); setAt(((i % n) + n) % n);
   }, [n, centrer]);
   useEffect(() => {
-    const r = rail.current!; r.scrollLeft = n * pas(); if (matchMedia("(prefers-reduced-motion: reduce)").matches) setOn(false);
+    const r = rail.current!; r.scrollLeft = n * pas(); if (calme()) setOn(false);
     let t: ReturnType<typeof setTimeout>; const fin = () => { clearTimeout(t); t = setTimeout(centrer, 160); if (!raf.current) lire(); };
     r.addEventListener("scroll", fin, { passive: true });
     let w = r.clientWidth; const ro = new ResizeObserver(() => { if (r.clientWidth === w) return; w = r.clientWidth; r.scrollLeft = state.current.at * pas(); centrer(); }); ro.observe(r);
     const io = new IntersectionObserver(([e]) => setSeen(e.isIntersecting), { threshold: .35 }); io.observe(r);
     return () => { clearTimeout(t); cancelAnimationFrame(raf.current); raf.current = 0; r.removeEventListener("scroll", fin); ro.disconnect(); io.disconnect(); };
   }, [n, centrer, lire]);
-  const marche = on && seen && !busy;
-  useEffect(() => { if (!marche) return; const t = setTimeout(() => { if (!document.hidden) aller(1); }, REST); return () => clearTimeout(t); }, [marche, at, aller]);
+  const marche = m.auto && on && seen && !busy;
+  useEffect(() => { if (!marche) return; const t = setTimeout(() => { if (!document.hidden) aller(1); }, m.interval); return () => clearTimeout(t); }, [marche, at, aller, m.interval]);
   const saisir = (e: React.PointerEvent) => {
     if (e.pointerType !== "mouse" || e.button) return; const r = rail.current!, x0 = e.clientX, s0 = r.scrollLeft; let last = x0, tl = e.timeStamp, v = 0; drag.current = 0;
     const mv = (ev: PointerEvent) => { const d = ev.clientX - x0; if (!drag.current && Math.abs(d) < 6) return; if (!drag.current) { cancelAnimationFrame(raf.current); raf.current = 0; r.style.scrollSnapType = "none"; } drag.current = Math.max(drag.current, Math.abs(d)); r.scrollLeft = s0 - d; const dt = ev.timeStamp - tl; if (dt > 0) v = (ev.clientX - last) / dt; last = ev.clientX; tl = ev.timeStamp; };
@@ -56,9 +58,9 @@ export function Vitrine({ pieces, title }: { pieces: Piece[]; title: string }) {
       </ul>
       <div className="wrap mt-8 flex items-center gap-3 sm:gap-5 md:mt-11 md:gap-8">
         <p className="w-14 flex-none font-display text-lg tabular-nums" aria-live="off"><span className="text-or-clair">{at + 1}</span><span className="opacity-55"> / {n}</span></p>
-        <div className="flex min-w-0 flex-1 gap-1 sm:gap-1.5" role="group" aria-label="Choisir une pièce">{pieces.map((p, i) => <button key={p.key} type="button" aria-label={p.name} aria-current={i === at || undefined} onClick={() => aller(i - at)} className="group/b flex h-11 flex-1 items-center"><span className="relative block h-px w-full overflow-hidden bg-current/25 transition-[height,background-color] duration-300 group-hover/b:h-[3px] group-hover/b:bg-current/50">{i === at && <span key={`${at}-${marche}`} className={`absolute inset-0 origin-left bg-or-clair ${marche ? "[animation:remplir_5.2s_linear_both]" : ""}`} />}</span></button>)}</div>
+        <div className="flex min-w-0 flex-1 gap-1 sm:gap-1.5" role="group" aria-label="Choisir une pièce">{pieces.map((p, i) => <button key={p.key} type="button" aria-label={p.name} aria-current={i === at || undefined} onClick={() => aller(i - at)} className="group/b flex h-11 flex-1 items-center"><span className="relative block h-px w-full overflow-hidden bg-current/25 transition-[height,background-color] duration-300 group-hover/b:h-[3px] group-hover/b:bg-current/50">{i === at && <span key={`${at}-${marche}`} className={`absolute inset-0 origin-left bg-or-clair ${marche ? "[animation:remplir_var(--m-int)_linear_both]" : ""}`} />}</span></button>)}</div>
         <div className="flex flex-none items-center gap-1.5 sm:gap-2.5">
-          <button type="button" onClick={() => setOn(!on)} aria-label={on ? "Arrêter le défilement" : "Reprendre le défilement"} className="grid size-11 place-items-center rounded-full opacity-70 transition-opacity hover:opacity-100 max-sm:w-9"><Icon name={on ? "pause" : "play"} className="size-3.5" /></button>
+          {m.auto && <button type="button" onClick={() => setOn(!on)} aria-label={on ? "Arrêter le défilement" : "Reprendre le défilement"} className="grid size-11 place-items-center rounded-full opacity-70 transition-opacity hover:opacity-100 max-sm:w-9"><Icon name={on ? "pause" : "play"} className="size-3.5" /></button>}
           <button type="button" onClick={() => aller(-1)} aria-label="Pièce précédente" className="fleche"><Fleche /></button>
           <button type="button" onClick={() => aller(1)} aria-label="Pièce suivante" className="fleche"><Fleche droite /></button>
         </div>

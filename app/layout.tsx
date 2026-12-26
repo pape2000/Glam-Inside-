@@ -14,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(siteUrl()), applicationName: brand.name, description,
     title: { default: `${brand.name} — ${brand.slogan}`, template: `%s — ${brand.name}` },
     openGraph: { type: "website", locale: "fr_SN", siteName: brand.name, description }, twitter: { card: "summary_large_image" },
-    ...(brand.favicon ? { icons: { icon: `/media/${brand.favicon}/320` } } : {}),
+    icons: (([url]) => ({ icon: [{ url, type: "image/png", sizes: "192x192" }], apple: url }))([brand.favicon ? `/icone/${brand.favicon}` : "/brand/icon.png"]),
   };
 }
 export default function RootLayout({ children }: { children: React.ReactNode }) {

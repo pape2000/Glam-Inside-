@@ -21,7 +21,7 @@ export function Header({ nav, brand, hasPromo }: Props) {
   const link = "relative py-6 text-[.9375rem] after:absolute after:inset-x-0 after:bottom-4 after:h-px after:origin-left after:scale-x-0 after:bg-or after:transition-transform after:duration-300 hover:after:scale-x-100 aria-[current=page]:after:scale-x-100";
   return (
     <>
-      {brand.announcement && <p className="no-print bg-noir px-4 py-2.5 text-center text-[.8125rem] text-champagne">{brand.announcement}</p>}
+      {brand.announcement && <p className="no-print bg-noir px-4 py-2.5 text-balance text-center text-[.8125rem] text-champagne">{brand.announcement}</p>}
       <header onPointerEnter={() => setWarm(true)} onFocus={() => setWarm(true)} className="no-print sticky top-0 z-30 border-b border-trait bg-blanc">
         <div className="wrap grid h-[4.75rem] grid-cols-[1fr_auto_1fr] items-center gap-4">
           <div className="flex items-center">
@@ -31,7 +31,7 @@ export function Header({ nav, brand, hasPromo }: Props) {
                 <li key={c.slug} className="group">
                   <Link href={`/collections/${c.slug}`} aria-current={on(`/collections/${c.slug}`) ? "page" : undefined} className={link}>{c.name}</Link>
                   {c.children.length > 0 && (
-                    <div className="invisible absolute left-0 right-0 top-full border-b border-trait bg-blanc opacity-0 transition-[opacity,visibility] duration-300 group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
+                    <div className="invisible absolute left-0 right-0 top-full border-b border-trait bg-blanc opacity-0 transition-[opacity,visibility] duration-(--m-cat) group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
                       <div className="wrap grid grid-cols-[minmax(0,17rem)_1fr] gap-16 py-10">
                         <div className="flex flex-col items-start"><p className="t2">{c.name}</p>{c.about && <p className="mt-3 text-pierre">{c.about}</p>}<Link href={`/collections/${c.slug}`} className="lien mt-auto">Voir les {c.count} pièces</Link></div>
                         <ul className="flex justify-end gap-6">{c.children.map((s) => <li key={s.slug} className="w-52"><Link href={`/collections/${s.slug}`} className="carte group/t block"><span className="photo cadre-s block aspect-square">{warm && <Img framed id={s.image} alt="" sizes="13rem" className="zoom" />}</span><span className="mt-3.5 block font-medium leading-tight group-hover/t:text-or-fonce">{s.name}</span><span className="text-sm text-pierre">{s.count} pièce{s.count > 1 ? "s" : ""}</span></Link></li>)}</ul>

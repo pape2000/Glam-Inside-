@@ -1,12 +1,19 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Icon, Img } from "@/components/ui";
+import { calme, useMotion } from "./motion";
 type Slide = { image: string | null; title: string; text: string; button: string; link: string };
+/** Carrousel : il avance seul si le défilement automatique est activé, et se tait dès que le visiteur s'en occupe. */
 export function Carousel({ slides, height, wa }: { slides: Slide[]; height: number; wa: string }) {
-  const rail = useRef<HTMLUListElement>(null), [i, setI] = useState(0);
-  const go = (k: number) => { const n = (k + slides.length) % slides.length; rail.current?.children[n]?.scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" }); };
+  const rail = useRef<HTMLUListElement>(null), raf = useRef(0), [i, setI] = useState(0), [on, setOn] = useState(true), [busy, setBusy] = useState(false), m = useMotion(), many = slides.length > 1, marche = m.auto && many && on && !busy;
+  const go = (k: number) => {
+    const r = rail.current; if (!r) return; cancelAnimationFrame(raf.current); const from = r.scrollLeft, to = ((k + slides.length) % slides.length) * r.clientWidth, t0 = performance.now(), ms = calme() ? 1 : m.slide; r.style.scrollSnapType = "none";
+    const pas = (t: number) => { const x = Math.min(1, Math.max(0, (t - t0) / ms)), e = x < .5 ? 4 * x ** 3 : 1 - (-2 * x + 2) ** 3 / 2; r.scrollLeft = from + (to - from) * e; if (x < 1) raf.current = requestAnimationFrame(pas); else r.style.scrollSnapType = ""; }; raf.current = requestAnimationFrame(pas);
+  };
+  useEffect(() => { if (calme()) setOn(false); return () => cancelAnimationFrame(raf.current); }, []);
+  useEffect(() => { if (!marche) return; const t = setTimeout(() => { if (!document.hidden) go(i + 1); }, m.interval); return () => clearTimeout(t); }, [marche, i, m.interval]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <div className="relative" role="region" aria-roledescription="carrousel" aria-label="À la une">
+    <div className="relative" role="region" aria-roledescription="carrousel" aria-label="À la une" onPointerEnter={(e) => { if (e.pointerType === "mouse") setBusy(true); }} onPointerLeave={() => setBusy(false)} onTouchStart={() => setBusy(true)} onTouchEnd={() => setTimeout(() => setBusy(false), 2500)} onFocus={(e) => { if (e.target.matches(":focus-visible")) setBusy(true); }} onBlur={() => setBusy(false)}>
       <ul ref={rail} className="flex snap-x snap-mandatory overflow-x-auto [scrollbar-width:none]" onScroll={(e) => setI(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}>
         {slides.map((s, k) => { const href = s.link === "whatsapp" ? `https://wa.me/${wa}` : s.link; const H = k ? "h2" : "h1"; return (
           <li key={k} aria-label={`${k + 1} sur ${slides.length}`} className="relative isolate grid w-full flex-none snap-start items-end bg-noir text-ivoire" style={{ minHeight: `min(${height}svh, 60rem)` }}>
@@ -14,7 +21,7 @@ export function Carousel({ slides, height, wa }: { slides: Slide[]; height: numb
             <div className="wrap pb-24 pt-32"><H className="t1 max-w-4xl">{s.title}</H>{s.text && <p className="mt-6 max-w-md text-lg text-ivoire/85">{s.text}</p>}{s.button && href && <a href={href} className="btn btn-noir mt-9">{s.button}</a>}</div>
           </li>); })}
       </ul>
-      {slides.length > 1 && <div className="absolute inset-x-0 bottom-6"><div className="wrap flex items-center gap-3"><button className="grid size-12 place-items-center rounded-full border border-ivoire/50" onClick={() => go(i - 1)} aria-label="Vue précédente"><Icon name="left" /></button><button className="grid size-12 place-items-center rounded-full border border-ivoire/50" onClick={() => go(i + 1)} aria-label="Vue suivante"><Icon name="chevron" /></button><span className="ml-2 tabular-nums text-sm" aria-live="polite">{i + 1} / {slides.length}</span></div></div>}
+      {slides.length > 1 && <div className="absolute inset-x-0 bottom-6"><div className="wrap flex items-center gap-3"><button className="grid size-12 place-items-center rounded-full border border-ivoire/50" onClick={() => go(i - 1)} aria-label="Vue précédente"><Icon name="left" /></button><button className="grid size-12 place-items-center rounded-full border border-ivoire/50" onClick={() => go(i + 1)} aria-label="Vue suivante"><Icon name="chevron" /></button>{m.auto && <button className="grid size-12 place-items-center rounded-full border border-ivoire/50" onClick={() => setOn(!on)} aria-label={on ? "Arrêter le défilement" : "Reprendre le défilement"}><Icon name={on ? "pause" : "play"} className="size-4" /></button>}<span className="ml-2 tabular-nums text-sm" aria-live="polite">{i + 1} / {slides.length}</span></div></div>}
     </div>
   );
 }

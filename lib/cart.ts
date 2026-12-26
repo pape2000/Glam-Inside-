@@ -6,7 +6,7 @@ import { getZones, loadPromotions } from "./shop";
 
 const COOKIE = "gi_panier";
 const UUID = /^[0-9a-f-]{36}$/;
-export type CartLine = { id: number; productId: number; variantId: number | null; slug: string; name: string; variant: string | null; imageId: string | null; unitPrice: number; quantity: number; max: number; available: boolean };
+export type CartLine = { id: number; productId: number; variantId: number | null; slug: string; name: string; variant: string | null; imageId: string | null; unitPrice: number; compareAt: number | null; quantity: number; max: number; available: boolean };
 export type CartView = { lines: CartLine[]; count: number; subtotal: number; discount: number; promotion: { name: string; code: string | null } | null; code: string | null; codeError: string | null; shipping: number | null; shippingPending: boolean; total: number; zones: Zone[]; issues: string[] };
 
 export async function cartId() {
@@ -30,13 +30,13 @@ export async function loadLines(db: typeof sql, id: string, lock = false): Promi
   }
   const rows = await db`
     select i.id, i.product_id, i.variant_id, i.quantity, c.slug, c.name, c.image_id, c.category_ids, c.variant_count, c.status,
-      coalesce(v.price, c.price) unit, v.name variant, v.active vactive, case when i.variant_id is null then c.stock else v.stock end stock
+      coalesce(v.price, c.price) unit, case when v.price is null and c.compare_at > c.price then c.compare_at end compare_at, v.name variant, v.active vactive, case when i.variant_id is null then c.stock else v.stock end stock
     from cart_items i join product_cards c on c.id = i.product_id left join product_variants v on v.id = i.variant_id
     where i.cart_id = ${id} order by i.id`;
   return rows.map((r) => {
     const sellable = r.status === "published" && (r.variant_id ? r.vactive : r.variant_count === 0);
     const max = !sellable ? 0 : r.stock === null ? 50 : Math.min(50, r.stock);
-    return { id: r.id, productId: r.product_id, variantId: r.variant_id, slug: r.slug, name: r.name, variant: r.variant, imageId: r.image_id, unitPrice: r.unit, quantity: r.quantity, max, available: max >= r.quantity, categoryIds: r.category_ids.map(Number) };
+    return { id: r.id, productId: r.product_id, variantId: r.variant_id, slug: r.slug, name: r.name, variant: r.variant, imageId: r.image_id, unitPrice: r.unit, compareAt: r.compare_at, quantity: r.quantity, max, available: max >= r.quantity, categoryIds: r.category_ids.map(Number) };
   });
 }
 export async function priceCart(lines: (CartLine & { categoryIds: number[] })[], code: string | null, zone: Zone | null) {

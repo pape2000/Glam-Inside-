@@ -4,6 +4,7 @@ import { changeCode, logActivity, logSecurity } from "@/lib/auth";
 import { sauvegarder } from "@/lib/backup";
 import { ShopError } from "@/lib/cart";
 import { sql } from "@/lib/db";
+import { cleanMotion } from "@/lib/motion";
 import { cleanContent, sectionType, STYLE_FIELDS, typo } from "@/lib/section-types";
 import { NETWORKS, socialUrl } from "@/lib/social";
 
@@ -49,11 +50,12 @@ export const savePage = async (_: Result, f: FormData): Promise<Result> => act(a
 });
 export const saveBrand = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
   const name = str(f, "name", 60), img = (k: string) => (UUID.test(str(f, k, 36)) ? str(f, k, 36) : null); if (!name) throw new ShopError("Indiquez le nom de la boutique.");
-  await patch("brand", { name: typo(name), slogan: typo(str(f, "slogan", 120)), announcement: typo(str(f, "announcement", 160)), about: typo(str(f, "about", 500)), logo: img("logo"), favicon: img("favicon") });
+  await patch("brand", { name: typo(name), slogan: typo(str(f, "slogan", 120)), announcement: typo(str(f, "announcement", 160)), about: typo(str(f, "about", 500)), logo: img("logo"), mark: img("mark"), favicon: img("favicon") });
   const wa = str(f, "whatsapp", 30).replace(/\D/g, ""), email = str(f, "email", 120); if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ShopError("Adresse e-mail invalide.");
   await patch("contact", { phone: str(f, "phone", 30), whatsapp: wa.length === 9 ? `221${wa}` : wa, email, address: str(f, "address", 200) });
   await logActivity(a, "modification", "identité"); return "Identité mise à jour sur tout le site.";
 });
+export const saveMotion = async (raw: unknown): Promise<Result> => act(async (a) => { await patch("motion", cleanMotion(raw)); await logActivity(a, "modification", "vitesse des animations"); return "Vitesses publiées sur la boutique."; });
 export const saveVisitors = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
   const min = int(f, "min", "Valeur minimale", { required: true, max: 9999 })!, max = int(f, "max", "Valeur maximale", { required: true, max: 9999 })!; if (max < min) throw new ShopError("La valeur maximale doit dépasser la valeur minimale.");
   await patch("visitors", { mode: str(f, "mode") === "simulation" ? "simulation" : "real", publicDisplay: bool(f, "publicDisplay"), min, max, interval: int(f, "interval", "Fréquence", { required: true, min: 5, max: 600 }) }); await logActivity(a, "modification", "compteur de visiteurs"); return "Compteur mis à jour.";

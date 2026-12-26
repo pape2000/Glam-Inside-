@@ -7,7 +7,7 @@ import { availableProviders } from "./payments";
 import { NEXT_STATUS, ORDER_STATUS, type OrderStatus } from "./order-status";
 import { siteUrl } from "./settings";
 
-export type CheckoutInput = { name: string; phone: string; address: string; deliveryTime: string; zoneId: number; payment: string; expectedTotal: number; visitId?: string };
+export type CheckoutInput = { name: string; phone: string; address: string; comment: string; zoneId: number; payment: string; expectedTotal: number; visitId?: string };
 
 export async function placeOrder(i: CheckoutInput): Promise<{ token: string; redirect: string | null }> {
   const provider = availableProviders().find((p) => p.id === i.payment);
@@ -40,7 +40,7 @@ export async function placeOrder(i: CheckoutInput): Promise<{ token: string; red
     if (c.promo_code && t.codeError) throw new ShopError(t.codeError);
     if (t.total !== i.expectedTotal) throw new ShopError(`Le total a changé : il est maintenant de ${formatPrice(t.total)}. Vérifiez le récapitulatif, puis validez à nouveau.`);
     const [o] = await tx`insert into orders ${tx({
-      cart_id: cart, customer_name: i.name, phone: i.phone, phone_key: key, address: i.address, delivery_time: i.deliveryTime,
+      cart_id: cart, customer_name: i.name, phone: i.phone, phone_key: key, address: i.address, comment: i.comment,
       zone_id: zone.id, zone_name: zone.name, zone_delay: zone.delay, subtotal: t.subtotal, discount: t.discount, shipping: t.shipping!, shipping_pending: !!zone.onCall, total: t.total,
       promotion_id: t.promo?.id ?? null, promotion_label: t.promo ? t.promo.code ?? t.promo.name : null, payment_method: provider.id, payment_status: provider.id === "cod" ? "unpaid" : "pending",
     })} returning id, token, total`;

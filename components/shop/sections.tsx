@@ -9,6 +9,7 @@ import { ProductCard } from "./card";
 import { Arrivages } from "./arrivages";
 import { CoverVideo } from "./cover";
 import { Vitrine, type Piece } from "./vitrine";
+import { Apparition } from "./motion";
 import { Carousel, Newsletter } from "./section-client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -28,7 +29,7 @@ const Paras = ({ text, className = "" }: { text: string; className?: string }) =
 function Head({ c, wa }: { c: C; wa: string }) {
   if (!c.title && !c.text) return null;
   return (
-    <div className="mb-10 flex flex-wrap items-end justify-between gap-x-10 gap-y-5 md:mb-14">
+    <div data-rv="" className="mb-10 flex flex-wrap items-end justify-between gap-x-10 gap-y-5 md:mb-14">
       <div className="max-w-2xl">{c.title && <h2 className="t2">{c.title}</h2>}{c.text && <p className="mt-4 max-w-xl opacity-80">{c.text}</p>}</div>
       {c.button && <Go to={c.link} wa={wa} className="lien mb-1">{c.button}</Go>}
     </div>
@@ -44,11 +45,11 @@ const Row = async ({ items, c, wa }: { items: Card[]; c: C; wa: string }) => {
     </div></Shell>
   );
   if (c.layout === "liste" && items.length >= 4) { const l = items.slice(0, 6), clair = new Set(await clearPhotos(l.flatMap((p) => p.image_id ?? []))); return (
-    <Shell c={c}><div className="wrap"><Head c={c} wa={wa} /><Arrivages items={l.map((p) => ({ id: p.id, slug: p.slug, name: p.name, kind: p.kind, price: p.price, compare_at: p.compare_at, image_id: p.image_id, options: p.variant_count > 0, clair: clair.has(p.image_id ?? "") }))} /></div></Shell>); }
+    <Shell c={c}><div className="wrap"><Head c={c} wa={wa} /><div data-rv=""><Arrivages items={l.map((p) => ({ id: p.id, slug: p.slug, name: p.name, kind: p.kind, price: p.price, compare_at: p.compare_at, image_id: p.image_id, options: p.variant_count > 0, clair: clair.has(p.image_id ?? "") }))} /></div></div></Shell>); }
   const big = c.layout === "editoriale" && items.length >= 5;
   return (
     <Shell c={c}><div className="wrap"><Head c={c} wa={wa} />
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-4 md:gap-x-6 md:gap-y-12">{(big ? items.slice(0, 5) : items).map((p, i) => (
+      <ul data-rv="" className="grid grid-cols-2 gap-x-4 gap-y-10 md:grid-cols-4 md:gap-x-6 md:gap-y-12">{(big ? items.slice(0, 5) : items).map((p, i) => (
         <li key={p.id} className={big && i === 0 ? "col-span-2 md:row-span-2" : ""}><ProductCard p={p} large={big && i === 0} sizes={big && i === 0 ? "(min-width: 768px) 46vw, 92vw" : "(min-width: 768px) 22vw, 46vw"} /></li>
       ))}</ul></div>
     </Shell>
@@ -62,8 +63,8 @@ function DefileSection({ c, items, wa }: { c: C; items: Card[]; wa: string }) {
   const pieces: Piece[] = list.flatMap(({ r, p }, i) => { const image = r.image ?? p?.image_id; return image && (p || r.image) ? [{ key: `${i}-${image}`, href: p ? `/produit/${p.slug}` : String(c.link || "/collections").replace("whatsapp", "/collections"), name: p?.name ?? c.title, kind: p?.kind ?? "", price: p?.price ?? null, compareAt: p?.compare_at ?? null, image, zoom: r.zoom ?? 100, fx: r.fx ?? 50, fy: r.fy ?? 50, add: p?.available ? { id: p.id, slug: p.slug, options: p.variant_count > 0 } : null }] : []; });
   if (pieces.length < 4) return <Row items={items} c={{ ...c, layout: "grille" }} wa={wa} />;
   return (
-    <Shell c={c} className="overflow-hidden"><div className="wrap mb-8 flex flex-wrap items-end justify-between gap-x-14 gap-y-3 md:mb-11"><h2 className="t2">{c.title}</h2><div className="flex max-w-md flex-wrap items-baseline gap-x-8 gap-y-2 md:max-w-none">{c.text && <p className="opacity-75">{c.text}</p>}{c.button && <Go to={c.link} wa={wa} className="lien">{c.button}</Go>}</div></div>
-      <Vitrine pieces={pieces} title={c.title} /></Shell>
+    <Shell c={c} className="overflow-hidden"><div data-rv="" className="wrap mb-8 flex flex-wrap items-end justify-between gap-x-14 gap-y-3 md:mb-11"><h2 className="t2">{c.title}</h2><div className="flex max-w-md flex-wrap items-baseline gap-x-8 gap-y-2 md:max-w-none">{c.text && <p className="opacity-75">{c.text}</p>}{c.button && <Go to={c.link} wa={wa} className="lien">{c.button}</Go>}</div></div>
+      <div data-rv=""><Vitrine pieces={pieces} title={c.title} /></div></Shell>
   );
 }
 
@@ -132,12 +133,12 @@ function Univers({ c, cats, wa }: { c: C; cats: Category[]; wa: string }) {
   return (
     <Shell c={c}><div className="wrap"><Head c={c} wa={wa} />
       {mosaic ? (
-        <div className="grid gap-3 md:gap-5 lg:grid-cols-[5fr_7fr]">
+        <div data-rv="" className="univers grid gap-3 md:gap-5 lg:grid-cols-[5fr_7fr]">
           <Tile k={a} dark={dark} shape="grand" className="aspect-[4/4.5] lg:aspect-auto lg:min-h-[38rem]" />
           <div className="grid gap-3 md:gap-5 lg:max-xl:grid-rows-[1fr_auto]"><Tile k={b} dark={dark} shape="large" className="aspect-[16/10] sm:aspect-[2.2/1] lg:max-xl:aspect-auto" />
             <div className={`grid grid-cols-2 gap-3 md:gap-5 ${rest.length === 3 ? "sm:grid-cols-3" : ""}`}>{rest.map((k, i) => <Tile key={k.id} k={k} dark={dark} shape="simple" side={rest.length === 3 && i === 2} className={rest.length === 3 && i === 2 ? "max-sm:col-span-2 max-sm:aspect-[16/10] sm:aspect-[4/5]" : "aspect-[4/5]"} />)}</div></div>
         </div>
-      ) : <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5">{cats.map((k) => <Tile key={k.id} k={k} dark={dark} shape="simple" className="aspect-[4/5]" />)}</div>}
+      ) : <div data-rv="" className="univers grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5">{cats.map((k) => <Tile key={k.id} k={k} dark={dark} shape="simple" className="aspect-[4/5]" />)}</div>}
     </div></Shell>
   );
 }
@@ -146,8 +147,8 @@ function Editorial({ c, item, wa, brand }: { c: C; item?: Card; wa: string; bran
   const right = brand || c.side === "droite";
   return (
     <Shell c={c}><div className={`wrap grid items-center gap-10 lg:gap-20 ${pic ? (right ? "lg:grid-cols-[1.1fr_1fr]" : "lg:grid-cols-[1fr_1.1fr]") : ""}`}>
-      {pic && <div className={`photo cadre vis aspect-square ${right ? "lg:order-2" : ""}`}><Img framed={!c.image} id={pic} alt={c.image ? c.title : item!.name} sizes="(min-width: 1024px) 45vw, 100vw" /></div>}
-      <div className="max-w-xl"><h2 className="t2">{c.title}</h2><div className="mt-6 space-y-4 text-lg opacity-85"><Paras text={c.text ?? ""} /></div>{c.button && <Go to={c.link} wa={wa} className="btn btn-noir mt-10">{c.button}</Go>}</div>
+      {pic && <div data-rv="" className={`photo cadre aspect-square ${right ? "lg:order-2" : ""}`}><Img framed={!c.image} id={pic} alt={c.image ? c.title : item!.name} sizes="(min-width: 1024px) 45vw, 100vw" /></div>}
+      <div data-rv="" className="max-w-xl"><h2 className="t2">{c.title}</h2><div className="mt-6 space-y-4 text-lg opacity-85"><Paras text={c.text ?? ""} /></div>{c.button && <Go to={c.link} wa={wa} className="btn btn-noir mt-10">{c.button}</Go>}</div>
     </div></Shell>
   );
 }
@@ -159,16 +160,17 @@ export async function sectionItems(s: Section, seen: number[] = []): Promise<Car
   if (c.products?.length) { const l = await pickProducts({ ids: c.products }); return s.type === "products" && c.onlyAvailable ? l.filter((p) => p.available) : l; }
   if (s.type === "promotions" && c.layout === "defile" && c.pieces?.length) { const ids = [...new Set((c.pieces as RawPiece[]).flatMap((r) => r.product ?? []))]; return ids.length ? (await pickProducts({ ids })).filter((p) => p.available) : []; }
   const limit = c.layout === "editoriale" ? 5 : c.layout === "liste" ? 6 : c.layout === "defile" ? Math.max(6, c.limit ?? 8) : c.limit;
-  return pickProducts(s.type === "products" ? { category: c.category, limit, onlyAvailable: c.onlyAvailable, exclude: seen } : { mode: s.type === "new" ? "new" : s.type === "bestsellers" ? "best" : s.type === "promotions" ? "promo" : "default", limit, onlyAvailable: s.type === "featured", exclude: s.type === "bestsellers" ? [] : seen });
+  return pickProducts(s.type === "products" ? { category: c.category, limit, onlyAvailable: c.onlyAvailable, exclude: seen } : { mode: s.type === "new" ? "new" : s.type === "bestsellers" ? "best" : s.type === "promotions" ? "promo" : "default", limit, onlyAvailable: s.type === "featured", exclude: seen });
 }
 /** Page d'accueil complète, sections résolues dans l'ordre. */
 export async function RenderHome({ sections, preview }: { sections: Section[]; preview?: boolean }) {
   const out: { s: Section; items: Card[] }[] = [], ready = new Map<string, Card[]>();
   // Le classement des ventes et les choix faits à la main sont réservés d'abord : les autres rangées montrent autre chose.
-  for (const s of sections) if (s.type === "bestsellers" || (s.content as C).products?.length || (s.content as C).pieces?.length) ready.set(String(s.id), await sectionItems(s));
+  const main = sections.flatMap((s) => [...((s.content as C).products ?? []), ...((s.content as C).pieces ?? []).flatMap((r: RawPiece) => r.product ?? [])]) as number[];
+  for (const s of sections) if (s.type === "bestsellers" || (s.content as C).products?.length || (s.content as C).pieces?.length) ready.set(String(s.id), await sectionItems(s, s.type === "bestsellers" ? main : []));
   const seen = [...ready.values()].flat().map((p) => p.id);
   for (const s of sections) { const items = ready.get(String(s.id)) ?? await sectionItems(s, [...seen]); seen.push(...items.map((p) => p.id)); out.push({ s, items }); }
-  return <>{out.map(({ s, items }) => <div key={s.id} id={preview ? `s-${s.id}` : undefined}><RenderSection s={s} items={items} preview={preview} /></div>)}</>;
+  return <Apparition>{out.map(({ s, items }) => <div key={s.id} id={preview ? `s-${s.id}` : undefined}><RenderSection s={s} items={items} preview={preview} /></div>)}</Apparition>;
 }
 export async function RenderSection({ s, items: given, preview, cover }: { s: Section; items?: Card[]; preview?: boolean; cover?: Cover }) {
   const c = s.content as C, site = await getSettings(), wa = site.contact.whatsapp;

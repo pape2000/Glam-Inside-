@@ -56,7 +56,7 @@ export const formatPrice = (n: number) => `${Math.round(n).toString().replace(/\
 /** Clé de comparaison d'un numéro sénégalais, quel que soit le format saisi. */
 export const phoneKey = (s: string) => s.replace(/\D/g, "").replace(/^(00221|221)(?=\d{9}$)/, "");
 
-const plain = (s: string) => ` ${s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `.replace(/ dkr /g, " dakar ");
+export const plain = (s: string) => ` ${s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `.replace(/ dkr /g, " dakar ");
 /** Zones qui correspondent à l'adresse saisie : un quartier listé, ou à défaut le nom de la zone. Vide si rien ne correspond. */
 export function matchZones<Z extends Pick<Zone, "name" | "areas">>(address: string, zones: Z[]): Z[] {
   const a = plain(address), has = (x: string) => { const p = plain(x); return p.trim().length >= 3 && a.includes(p); };

@@ -107,8 +107,14 @@ export const pickProducts = cached("pick", async (o: PickOptions): Promise<Card[
   }
   const r = await sql<Card[]>`select ${cols()} from product_cards where ${visible()}
     ${o.category ? sql`and ${o.category} = any(category_ids)` : sql``} ${o.onlyAvailable || o.mode === "new" ? sql`and available` : sql``}
-    ${o.mode === "best" ? sql`and sales_count > 0` : sql``} ${o.exclude?.length ? sql`and not (id = any(${o.exclude}))` : sql``}
+    ${o.mode === "best" ? sql`and sales_count > 0` : sql``} ${o.mode !== "best" && o.exclude?.length ? sql`and not (id = any(${o.exclude}))` : sql``}
     order by ${o.mode === "best" ? sql`sales_count desc, id` : o.mode === "new" ? newest() : sql`featured desc, available desc, ${newest()}`} limit ${limit}`;
+  // Trois ventes au moins, mais pas encore quatre : la place libre revient au produit le plus consulté des visiteurs, puis à une pièce vedette.
+  const place = Math.min(limit, 4) - r.length;
+  if (o.mode === "best" && r.length >= 3 && place > 0) r.push(...await sql<Card[]>`select ${cols()} from product_cards left join (
+      select e.product_id pid, count(distinct v.visitor_id) n, count(*) filter (where e.type = 'add_to_cart') a, count(*) t from analytics_events e join visits v on v.id = e.visit_id
+      where e.product_id is not null and e.type in ('view_product','add_to_cart') and e.created_at > now() - interval '90 days' group by 1) x on x.pid = id
+    where ${visible()} and available and not (id = any(${[...r.map((c) => c.id), ...(o.exclude ?? [])]}::bigint[])) order by n desc nulls last, a desc nulls last, t desc nulls last, featured desc, id limit ${place}`);
   return withPromos(r.map((c) => ({ ...c })));
 });
 
