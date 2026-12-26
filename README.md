@@ -34,6 +34,12 @@ Le script écrit une sauvegarde, refuse une cible non vide, copie les données e
 
 **Variantes.** Types et valeurs dans `option_types` et `option_values`, déclinaisons par produit dans `product_variants`, reliées par `variant_values`.
 
+**Commande.** Quatre informations : nom, téléphone, adresse, livraison ; une heure souhaitée facultative (`orders.delivery_time`). Les livraisons proposées viennent de `matchZones` (`lib/pricing.ts`), qui compare l'adresse aux quartiers des zones. Le serveur recalcule toujours frais, stock et remises.
+
+**Sélection précieuse.** Section `promotions`, mise en page `defile`. Chaque photographie (`content.pieces`) se règle dans Sections : produit, photo, zoom, cadrage.
+
+**Typographie.** Bodoni Moda (titres) et Jost (tout le reste), licence OFL, servies par le site depuis `app/fonts`.
+
 **Logos des réseaux.** Générés depuis `simple-icons` (CC0) par `scripts/brand-icons.mjs`.
 
 ## Organisation

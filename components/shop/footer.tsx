@@ -30,7 +30,7 @@ export function Footer({ s, cats }: { s: SiteSettings; cats: Category[] }) {
           </div>
         </div>
       </div>
-      <div className="wrap flex flex-wrap items-baseline justify-between gap-3 border-t border-ivoire/15 py-7 text-sm text-ivoire/75"><p>© {new Date().getFullYear()} {brand.name}. Tous droits réservés.</p><p>{brand.slogan}</p></div>
+      <div className="wrap flex flex-wrap items-center justify-between gap-x-8 gap-y-5 border-t border-ivoire/15 py-7 text-sm text-ivoire/75"><p>© {new Date().getFullYear()} {brand.name}. Tous droits réservés.</p><a href="https://www.221.digital/" target="_blank" rel="noopener" aria-label="Développé par 221 Digital" className="group flex items-center gap-4 rounded-sm transition-colors duration-300 hover:text-ivoire"><span className="border-r border-ivoire/20 pr-4">Développé par</span><img src="/brand/221-digital.webp" alt="221 Digital" width={440} height={89} loading="lazy" className="h-8 w-auto opacity-85 transition-opacity duration-300 group-hover:opacity-100" /></a></div>
     </footer>
   );
 }

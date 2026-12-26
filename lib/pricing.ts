@@ -55,3 +55,13 @@ export function computeTotals(lines: PricedLine[], promos: { code: Promotion | n
 export const formatPrice = (n: number) => `${Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f")}\u00a0FCFA`;
 /** Clé de comparaison d'un numéro sénégalais, quel que soit le format saisi. */
 export const phoneKey = (s: string) => s.replace(/\D/g, "").replace(/^(00221|221)(?=\d{9}$)/, "");
+
+const plain = (s: string) => ` ${s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `.replace(/ dkr /g, " dakar ");
+/** Zones qui correspondent à l'adresse saisie : un quartier listé, ou à défaut le nom de la zone. Vide si rien ne correspond. */
+export function matchZones<Z extends Pick<Zone, "name" | "areas">>(address: string, zones: Z[]): Z[] {
+  const a = plain(address), has = (x: string) => { const p = plain(x); return p.trim().length >= 3 && a.includes(p); };
+  const byArea = zones.filter((z) => z.areas.some(has));
+  return byArea.length ? byArea : zones.filter((z) => has(z.name));
+}
+/** Adresse sur une ligne. Les commandes récentes tiennent dans un seul champ ; les anciennes ont aussi un quartier et une ville. */
+export const fullAddress = (o: { address: string; district?: string; city?: string }) => [o.address, o.district, o.city].filter(Boolean).join(", ");

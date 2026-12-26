@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode } from "reac
 import type { Result } from "@/lib/action";
 import { Icon, src } from "@/components/ui";
 import { formatPrice } from "@/lib/pricing";
-import { searchProducts, uploadMedia } from "@/app/admin/actions/catalog";
+import { listMedia, searchProducts, uploadMedia, type MediaHit } from "@/app/admin/actions/catalog";
 
 /* Notifications */
 type Toast = { id: number; text: string; bad: boolean };
@@ -19,7 +19,7 @@ export function Toasts() {
   return <div ref={host} popover="manual" className="fixed inset-auto bottom-5 right-5 m-0 w-[min(26rem,calc(100vw-2.5rem))] bg-transparent p-0"><div role="status" aria-live="polite" className="grid gap-2">{list.map((t) => <div key={t.id} className={`flex items-start gap-3 rounded-lg px-5 py-4 text-[.9375rem] shadow-xl ${t.bad ? "bg-[#7c2618] text-white" : "bg-noir text-ivoire"}`}><Icon name={t.bad ? "close" : "check"} className="mt-0.5 size-5 flex-none text-or-clair" /><span>{t.text}</span></div>)}</div></div>;
 }
 /* Navigation */
-export type Nav = { href: string; label: string; icon: string; badge?: number; children?: { href: string; label: string }[] };
+export type Nav = { href: string; label: string; icon: string; badge?: number };
 export function Sidebar({ nav, user, logout, shopUrl }: { nav: Nav[]; user: { name: string }; logout: () => Promise<void>; shopUrl: string }) {
   const path = usePathname(), dlg = useRef<HTMLDialogElement>(null);
   useEffect(() => dlg.current?.close(), [path]);
@@ -28,8 +28,7 @@ export function Sidebar({ nav, user, logout, shopUrl }: { nav: Nav[]; user: { na
     <div className="flex h-full flex-col">
       <Link href="/admin" className="block px-7 pb-6 pt-7"><img src="/brand/mark.png" alt="Glam’Inside, gestionnaire" width={259} height={182} className="h-10 w-auto object-contain" /></Link>
       <nav aria-label="Gestionnaire" className="flex-1 overflow-y-auto px-4"><ul className="space-y-0.5">{nav.map((n) => (
-        <li key={n.href}><Link href={n.href} aria-current={on(n.href) ? "page" : undefined} className="flex min-h-11 items-center gap-3.5 rounded-lg px-3.5 text-ivoire/80 hover:bg-ivoire/8 hover:text-ivoire aria-[current=page]:bg-white aria-[current=page]:font-medium aria-[current=page]:text-noir"><Icon name={n.icon} className="size-5 flex-none" /><span className="flex-1">{n.label}</span>{!!n.badge && <span className="rounded-md bg-current/15 px-1.5 text-sm tabular-nums">{n.badge}</span>}</Link>
-          {n.children && on(n.href) && <ul className="my-1 ml-6 border-l border-ivoire/20 pl-3">{n.children.map((c) => <li key={c.href}><Link href={c.href} aria-current={path === c.href ? "page" : undefined} className="flex min-h-10 items-center rounded-md px-3 text-[.9375rem] text-ivoire/70 hover:text-ivoire aria-[current=page]:text-or-clair">{c.label}</Link></li>)}</ul>}</li>))}</ul></nav>
+        <li key={n.href}><Link href={n.href} aria-current={on(n.href) ? "page" : undefined} className="flex min-h-11 items-center gap-3.5 rounded-lg px-3.5 text-ivoire/80 hover:bg-ivoire/8 hover:text-ivoire aria-[current=page]:bg-white aria-[current=page]:font-medium aria-[current=page]:text-noir"><Icon name={n.icon} className="size-5 flex-none" /><span className="flex-1">{n.label}</span>{!!n.badge && <span className="rounded-md bg-current/15 px-1.5 text-sm tabular-nums">{n.badge}</span>}</Link></li>))}</ul></nav>
       <div className="border-t border-ivoire/15 p-4"><a href={shopUrl} target="_blank" className="flex min-h-11 items-center gap-3 rounded-lg px-3.5 text-ivoire/80 hover:bg-ivoire/8 hover:text-ivoire"><Icon name="external" />Voir la boutique</a><form action={logout}><button className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3.5 text-left text-ivoire/80 hover:bg-ivoire/8 hover:text-ivoire"><Icon name="out" /><span className="min-w-0"><span className="block leading-tight">Se déconnecter</span><span className="block truncate text-[.8125rem] text-ivoire/60">{user.name}</span></span></button></form></div>
     </div>
   );
@@ -94,12 +93,24 @@ export async function sendImage(file: File, alt = ""): Promise<string | null> {
   const f = new FormData(); f.set("file", await shrink(file), "image.webp"); f.set("alt", alt);
   const r = await uploadMedia(f).catch((): Result => ({ error: "L'envoi a échoué. Image trop lourde ou connexion interrompue." })); if (r.error) { toast(r); return null; } return String(r.id);
 }
+/** Photothèque : choisir une photo déjà envoyée, sans la téléverser à nouveau. */
+export function MediaPicker({ onPick, label = "Choisir dans mes photos", disabled }: { onPick: (id: string) => void; label?: string; disabled?: boolean }) {
+  const d = useRef<HTMLDialogElement>(null), [open, setOpen] = useState(false), [q, setQ] = useState(""), [page, setPage] = useState(0), [r, setR] = useState<{ items: MediaHit[]; more: boolean } | null>(null);
+  useEffect(() => { if (open) d.current?.showModal(); }, [open]);
+  useEffect(() => { if (!open) return; let live = true; const t = setTimeout(() => listMedia(q, page).then((x) => { if (live) setR((o) => (page && o ? { items: [...o.items, ...x.items], more: x.more } : x)); }).catch(() => { if (live) toast({ error: "Connexion interrompue. Réessayez." }); }), q ? 220 : 0); return () => { live = false; clearTimeout(t); }; }, [open, q, page]);
+  return <><button type="button" className="abtn" disabled={disabled} onClick={() => { setQ(""); setPage(0); setR(null); setOpen(true); }}>{label}</button>
+    {open && <dialog ref={d} className="modal !w-[min(66rem,calc(100vw-1.5rem))] whitespace-normal text-left text-base font-normal" aria-label="Photothèque" onClose={(e) => e.target === d.current && setOpen(false)}>
+      <div className="mb-5 flex items-start justify-between gap-4"><h2 className="font-display text-2xl">Vos photographies</h2><button type="button" className="aicon -mr-2 -mt-2" aria-label="Fermer" onClick={() => d.current?.close()}><Icon name="close" /></button></div>
+      <input type="search" value={q} onChange={(e) => { setQ(e.target.value); setPage(0); }} placeholder="Nom du produit" aria-label="Rechercher une photo" className="champ" />
+      {!r ? <p role="status" className="py-14 text-center text-pierre">Chargement</p> : r.items.length ? <ul className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">{r.items.map((m) => <li key={m.id}><button type="button" className="group block w-full text-left" onClick={() => { onPick(m.id); d.current?.close(); }}><span className="block aspect-square overflow-hidden rounded-lg border border-trait bg-ivoire group-hover:border-noir group-focus-visible:border-noir"><img src={src(m.id, 320)} alt="" loading="lazy" className="h-full w-full object-cover" /></span><span className="mt-1.5 block truncate text-sm">{m.label}</span>{m.width > 0 && <span className="block text-[.8125rem] text-pierre">{m.width} × {m.height}</span>}</button></li>)}</ul> : <p className="py-14 text-center text-pierre">Aucune photo ne correspond.</p>}
+      {r?.more && <div className="mt-6 text-center"><button type="button" className="abtn" onClick={() => setPage((n) => n + 1)}>Voir plus de photos</button></div>}</dialog>}</>;
+}
 export function ImageField({ name, value, onChange, label = "Image", hint }: { name?: string; value: string | null; onChange?: (v: string | null) => void; label?: string; hint?: string }) {
   const [v, set] = useState(value), [busy, setBusy] = useState(false), change = (x: string | null) => { set(x); onChange?.(x); };
   return (
     <div><span className="etiq">{label}</span>{name && <input type="hidden" name={name} value={v ?? ""} />}
       <div className="flex items-center gap-4"><span className="grid size-24 flex-none place-items-center overflow-hidden rounded-lg border border-trait bg-ivoire text-pierre">{v ? <img src={src(v, 320)} alt="" className="h-full w-full object-contain" /> : <Icon name="image" className="size-7" />}</span>
-        <div className="flex flex-wrap gap-2"><label className="abtn has-focus-visible:outline-2 has-focus-visible:outline-or">{busy ? "Envoi…" : v ? "Remplacer" : "Choisir une image"}<input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; setBusy(true); const id = await sendImage(f); setBusy(false); if (id) change(id); }} /></label>{v && <button type="button" className="abtn" onClick={() => change(null)}>Retirer</button>}</div></div>{hint && <p className="mt-1.5 text-sm text-pierre">{hint}</p>}</div>
+        <div className="flex flex-wrap gap-2"><label className="abtn has-focus-visible:outline-2 has-focus-visible:outline-or">{busy ? "Envoi…" : v ? "Remplacer" : "Envoyer une image"}<input type="file" accept="image/*" className="sr-only" disabled={busy} onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (!f) return; setBusy(true); const id = await sendImage(f); setBusy(false); if (id) change(id); }} /></label><MediaPicker onPick={change} disabled={busy} />{v && <button type="button" className="abtn" onClick={() => change(null)}>Retirer</button>}</div></div>{hint && <p className="mt-1.5 text-sm text-pierre">{hint}</p>}</div>
   );
 }
 /* Choix de produits */

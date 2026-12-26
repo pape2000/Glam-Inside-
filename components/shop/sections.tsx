@@ -7,6 +7,7 @@ import { Icon, Img, Price } from "@/components/ui";
 import { filled, NO_COVER, type Cover } from "@/lib/cover";
 import { ProductCard } from "./card";
 import { CoverVideo } from "./cover";
+import { Defile, type Piece } from "./defile";
 import { Carousel, Newsletter } from "./section-client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -51,6 +52,18 @@ const Row = ({ items, c, wa }: { items: Card[]; c: C; wa: string }) => {
   );
 };
 
+type RawPiece = { product?: number[]; image?: string | null; zoom?: number | null; fx?: number | null; fy?: number | null };
+/** Le défilé : photographies choisies dans le gestionnaire, ou produits à prix réduit tant qu'aucune n'est choisie. */
+function DefileSection({ c, items, wa }: { c: C; items: Card[]; wa: string }) {
+  const raw = (c.pieces ?? []) as RawPiece[], list = raw.length ? raw.map((r) => ({ r, p: items.find((x) => x.id === r.product?.[0]) })) : items.map((p) => ({ r: {} as RawPiece, p }));
+  const pieces: Piece[] = list.flatMap(({ r, p }, i) => { const image = r.image ?? p?.image_id; return image && (p || r.image) ? [{ key: `${i}-${image}`, href: p ? `/produit/${p.slug}` : String(c.link || "/collections").replace("whatsapp", "/collections"), name: p?.name ?? c.title, kind: p?.kind ?? "", price: p?.price ?? null, compareAt: p?.compare_at ?? null, image, zoom: r.zoom ?? 100, fx: r.fx ?? 50, fy: r.fy ?? 50 }] : []; });
+  if (pieces.length < 4) return <Row items={items} c={{ ...c, layout: "grille" }} wa={wa} />;
+  return (
+    <Shell c={c} className="overflow-hidden"><div className="wrap mb-9 grid items-end justify-between gap-x-14 gap-y-6 md:mb-12 lg:grid-cols-[auto_minmax(0,21rem)]"><h2 className="t1 lg:!text-[clamp(3.25rem,5.2vw,5.25rem)]">{c.title}</h2><div className="lg:pb-2">{c.text && <p className="max-w-sm text-lg opacity-80">{c.text}</p>}{c.button && <Go to={c.link} wa={wa} className="lien mt-4 inline-block">{c.button}</Go>}</div></div>
+      <Defile pieces={pieces} /></Shell>
+  );
+}
+
 /** Couverture vidéo : elle occupe toute la zone, bord à bord, sans texte ni bouton commercial. Le titre reste lu par les moteurs et les lecteurs d'écran. */
 function CoverHero({ c, cover, brand, className = "" }: { c: C; cover: Cover; brand: string; className?: string }) {
   return (
@@ -94,15 +107,17 @@ function Hero({ c, items, wa }: { c: C; items: Card[]; wa: string }) {
   );
 }
 /** Une porte d'entrée vers un univers : la photo d'un côté, le nom de l'autre, jamais superposés. */
-function Tile({ k, shape, className, dark }: { k: Category; shape: "grand" | "large" | "simple"; className: string; dark: boolean }) {
+function Tile({ k, shape, className, dark, side }: { k: Category; shape: "grand" | "large" | "simple"; className: string; dark: boolean; side?: boolean }) {
   const big = shape !== "simple", area = k.image_clear
     ? shape === "large" ? "bottom-0 left-[38%] top-0 p-[2.5%]" : shape === "grand" ? "inset-x-0 bottom-[15%] top-[2%]" : "inset-x-0 bottom-[24%] top-[3%]"
-    : shape === "large" ? "inset-y-0 right-0 w-[52%]" : shape === "grand" ? "inset-x-0 bottom-[7.5rem] top-0" : "inset-x-0 bottom-[6.75rem] top-0 lg:bottom-[5.5rem]";
+    : shape === "large" ? "inset-y-0 right-0 w-[52%]" : shape === "grand" ? "inset-x-0 bottom-[7.5rem] top-0" : "inset-x-0 bottom-[6.75rem] top-0 lg:bottom-[6rem]";
+  // Tuile seule sur sa ligne au téléphone : la photo garde un format presque carré, à droite du nom. Rien ne change au-delà.
+  const phone = side ? "max-sm:!bottom-0 max-sm:!left-auto max-sm:!right-0 max-sm:!top-0 max-sm:w-[58%]" : "";
   return (
     <Link href={`/collections/${k.slug}`} className={`carte photo cadre-s group flex flex-col text-noir ${!dark ? "[--photo:#f5f2eb]" : ""} ${className}`}>
-      <span className={`absolute overflow-hidden ${area}`}><Img framed={k.image_clear} id={k.image_id} alt="" sizes={big ? "(min-width: 1024px) 40vw, 92vw" : "(min-width: 1024px) 18vw, 46vw"} className={`zoom ${k.image_clear ? "!object-contain" : ""}`} /></span>
-      <span className={`relative mt-auto flex items-end justify-between gap-3 ${shape === "grand" ? "p-5 md:p-9" : shape === "large" ? "p-5 md:p-8" : "min-h-[6.75rem] p-4 lg:min-h-[5.5rem] md:px-5"}`}>
-        <span className={shape === "large" ? "max-w-[46%]" : ""}><span className={`block ${big ? "t2" : "t3 !text-[1.3rem] lg:!text-[1.5rem]"}`}>{k.name}</span><span className="mt-1 block text-sm text-pierre">{k.count} pièce{k.count > 1 ? "s" : ""}</span></span>
+      <span className={`absolute overflow-hidden ${area} ${phone}`}><Img framed={k.image_clear} id={k.image_id} alt="" sizes={big ? "(min-width: 1024px) 40vw, 92vw" : "(min-width: 1024px) 18vw, 46vw"} className={`zoom ${k.image_clear ? "!object-contain" : ""}`} /></span>
+      <span className={`relative mt-auto flex items-end justify-between gap-3 ${shape === "grand" ? "p-5 md:p-9" : shape === "large" ? "p-5 md:p-8" : "min-h-[6.75rem] p-4 lg:min-h-[6rem] md:px-5"}`}>
+        <span className={shape === "large" ? "max-w-[46%]" : side ? "max-sm:max-w-[40%]" : ""}><span className={`block ${big ? "t2" : "t3 !text-[1.2rem] !tracking-[-.02em] lg:!text-[1.1rem] xl:!text-[1.2rem]"}`}>{k.name}</span><span className="mt-1 block text-sm text-pierre">{k.count} pièce{k.count > 1 ? "s" : ""}</span></span>
         {shape === "grand" && <span className="mb-1 grid size-11 flex-none place-items-center rounded-full border border-current/25 transition-colors duration-300 group-hover:border-noir group-hover:bg-noir group-hover:text-white"><Icon name="chevron" className="size-4" /></span>}
       </span>
     </Link>
@@ -117,7 +132,7 @@ function Univers({ c, cats, wa }: { c: C; cats: Category[]; wa: string }) {
         <div className="grid gap-3 md:gap-5 lg:grid-cols-[5fr_7fr]">
           <Tile k={a} dark={dark} shape="grand" className="aspect-[4/4.5] lg:aspect-auto lg:min-h-[38rem]" />
           <div className="grid gap-3 md:gap-5"><Tile k={b} dark={dark} shape="large" className="aspect-[16/10] sm:aspect-[2.2/1]" />
-            <div className={`grid grid-cols-2 gap-3 md:gap-5 ${rest.length === 3 ? "sm:grid-cols-3" : ""}`}>{rest.map((k, i) => <Tile key={k.id} k={k} dark={dark} shape="simple" className={rest.length === 3 && i === 2 ? "max-sm:col-span-2 max-sm:aspect-[5/4] sm:aspect-[4/5]" : "aspect-[4/5]"} />)}</div></div>
+            <div className={`grid grid-cols-2 gap-3 md:gap-5 ${rest.length === 3 ? "sm:grid-cols-3" : ""}`}>{rest.map((k, i) => <Tile key={k.id} k={k} dark={dark} shape="simple" side={rest.length === 3 && i === 2} className={rest.length === 3 && i === 2 ? "max-sm:col-span-2 max-sm:aspect-[16/10] sm:aspect-[4/5]" : "aspect-[4/5]"} />)}</div></div>
         </div>
       ) : <div className="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5">{cats.map((k) => <Tile key={k.id} k={k} dark={dark} shape="simple" className="aspect-[4/5]" />)}</div>}
     </div></Shell>
@@ -139,14 +154,15 @@ export async function sectionItems(s: Section, seen: number[] = []): Promise<Car
   const c = s.content as C;
   if (!["products", "new", "bestsellers", "promotions", "featured"].includes(s.type)) return [];
   if (c.products?.length) { const l = await pickProducts({ ids: c.products }); return s.type === "products" && c.onlyAvailable ? l.filter((p) => p.available) : l; }
-  const limit = c.layout === "editoriale" ? 5 : c.limit;
+  if (s.type === "promotions" && c.layout === "defile" && c.pieces?.length) { const ids = [...new Set((c.pieces as RawPiece[]).flatMap((r) => r.product ?? []))]; return ids.length ? (await pickProducts({ ids })).filter((p) => p.available) : []; }
+  const limit = c.layout === "editoriale" ? 5 : c.layout === "defile" ? Math.max(6, c.limit ?? 8) : c.limit;
   return pickProducts(s.type === "products" ? { category: c.category, limit, onlyAvailable: c.onlyAvailable, exclude: seen } : { mode: s.type === "new" ? "new" : s.type === "bestsellers" ? "best" : s.type === "promotions" ? "promo" : "default", limit, onlyAvailable: s.type === "featured", exclude: s.type === "bestsellers" ? [] : seen });
 }
 /** Page d'accueil complète, sections résolues dans l'ordre. */
 export async function RenderHome({ sections, preview }: { sections: Section[]; preview?: boolean }) {
   const out: { s: Section; items: Card[] }[] = [], ready = new Map<string, Card[]>();
   // Le classement des ventes et les choix faits à la main sont réservés d'abord : les autres rangées montrent autre chose.
-  for (const s of sections) if (s.type === "bestsellers" || (s.content as C).products?.length) ready.set(String(s.id), await sectionItems(s));
+  for (const s of sections) if (s.type === "bestsellers" || (s.content as C).products?.length || (s.content as C).pieces?.length) ready.set(String(s.id), await sectionItems(s));
   const seen = [...ready.values()].flat().map((p) => p.id);
   for (const s of sections) { const items = ready.get(String(s.id)) ?? await sectionItems(s, [...seen]); seen.push(...items.map((p) => p.id)); out.push({ s, items }); }
   return <>{out.map(({ s, items }) => <div key={s.id} id={preview ? `s-${s.id}` : undefined}><RenderSection s={s} items={items} preview={preview} /></div>)}</>;
@@ -167,6 +183,7 @@ export async function RenderSection({ s, items: given, preview, cover }: { s: Se
       const items = given ?? (await sectionItems(s));
       // Un classement d'un ou deux produits n'apprend rien au visiteur : il attend trois meilleures ventes.
       if (s.type === "bestsellers" && !c.products?.length && items.length < 3) return none("il faut au moins trois produits déjà vendus.");
+      if (c.layout === "defile" && (items.length || c.pieces?.length)) return <DefileSection c={c} items={items} wa={wa} />;
       return items.length ? <Row items={items} c={c} wa={wa} /> : none(s.type === "bestsellers" ? "aucune vente enregistrée pour l'instant." : "aucun produit ne correspond.");
     }
     case "categories": { const all = await getCategories(), flat = all.flatMap((k) => [k, ...k.children]); const cats = c.categories?.length ? (c.categories as number[]).map((id) => flat.find((k) => k.id === id)).filter((k) => !!k) : all; return cats.length ? <Univers c={c} cats={cats as Category[]} wa={wa} /> : none("aucune catégorie active ne contient de produit."); }

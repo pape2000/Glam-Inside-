@@ -16,6 +16,15 @@ export const uploadMedia = async (f: FormData): Promise<Result> => act(async () 
   const file = f.get("file"); if (!(file instanceof File)) throw new ShopError("Aucun fichier reçu.");
   return { ok: "Image ajoutée.", id: await storeUpload(Buffer.from(await file.arrayBuffer()), str(f, "alt", 200)) };
 });
+export type MediaHit = { id: string; label: string; width: number; height: number };
+/** Photothèque : toutes les photos déjà envoyées, retrouvées par le nom du produit. */
+export async function listMedia(q: string, page = 0): Promise<{ items: MediaHit[]; more: boolean }> {
+  const { requireAdmin } = await import("@/lib/auth"); await requireAdmin();
+  const words = fold(String(q)).split(/\s+/).filter(Boolean).slice(0, 5).map((w) => `%${w.replace(/[\\%_]/g, "\\$&")}%`), n = 40, off = Math.max(0, Math.min(200, Math.floor(Number(page)) || 0)) * n;
+  const r = await sql`select m.id, coalesce(m.width, 0) width, coalesce(m.height, 0) height, coalesce(c.name, nullif(m.alt, ''), 'Image envoyée') label from media m left join lateral (select product_id from product_images where media_id = m.id order by product_id limit 1) i on true left join product_cards c on c.id = i.product_id
+    where m.storage_key is not null ${words.length ? sql`and (c.search_text like all(${words}) or (c.id is null and lower(m.alt) like all(${words})))` : sql``} order by (c.id is null) desc, m.created_at desc, c.name, m.id limit ${n + 1} offset ${off}`;
+  return { items: r.slice(0, n).map((x) => ({ id: x.id, label: x.label, width: x.width, height: x.height })), more: r.length > n };
+}
 type VariantIn = { id?: number; name: string; price: string | number | null; stock: string | number | null; sku?: string; active: boolean; values?: number[] };
 const optInt = (v: unknown, label: string) => { const s = String(v ?? "").replace(/\s/g, ""); if (!s) return null; const n = Number(s); if (!Number.isSafeInteger(n) || n < 0 || n > 1e9) throw new ShopError(`${label} : saisissez un nombre entier.`); return n; };
 

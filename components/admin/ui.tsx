@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Icon } from "@/components/ui";
+import { SubNav } from "./subnav";
 export const fmtDate = (d: Date | string | null, time = true) => (d ? new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric", ...(time ? { hour: "2-digit", minute: "2-digit" } : {}), timeZone: "Africa/Dakar" }).format(new Date(d)) : "—");
 export function Head({ title, text, children, back }: { title: ReactNode; text?: ReactNode; children?: ReactNode; back?: { href: string; label: string } }) {
   return <header className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-5"><div className="min-w-0">{back && <Link href={back.href} className="mb-3 inline-flex min-h-9 items-center gap-1.5 text-sm text-pierre hover:text-noir"><Icon name="left" className="size-4" />{back.label}</Link>}<h1 className="font-display text-[2.1rem] leading-tight md:text-[2.6rem]">{title}</h1>{text && <p className="mt-1.5 max-w-2xl text-pierre">{text}</p>}</div>{children && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">{children}</div>}</header>;
@@ -16,9 +17,13 @@ export const groupTone: Record<string, string> = { todo: "attente", done: "ok", 
 export const payTone: Record<string, string> = { unpaid: "neutre", pending: "attente", paid: "ok", failed: "alerte", refunded: "neutre" };
 export const delTone: Record<string, string> = { to_assign: "attente", assigned: "info", in_transit: "info", delivered: "ok", failed: "alerte" };
 export const prodStatus: Record<string, [string, string]> = { draft: ["Brouillon", "neutre"], published: ["Publié", "ok"], sold_out: ["Épuisé", "attente"], disabled: ["Désactivé", "neutre"], archived: ["Archivé", "info"], deleted: ["Corbeille", "alerte"] };
-export function Tabs({ items, current }: { items: { href: string; label: string; n?: number }[]; current: string }) {
-  return <nav aria-label="Vues" className="onglets mb-7 border-b border-trait">{items.map((i) => <Link key={i.href} href={i.href} aria-current={i.href === current ? "page" : undefined} className="-mb-px flex min-h-12 items-center border-b-2 border-transparent px-4 text-pierre hover:text-noir aria-[current=page]:border-or aria-[current=page]:font-medium aria-[current=page]:text-noir">{i.label}{i.n !== undefined && <span className="ml-2 text-sm tabular-nums text-pierre">{i.n}</span>}</Link>)}</nav>;
+export function Tabs({ items, current, label = "Sous-rubriques" }: { items: { href: string; label: string; n?: number; icon?: string }[]; current: string; label?: string }) {
+  return <SubNav label={label} current={current}>{items.map((i) => <Link key={i.href} href={i.href} aria-current={i.href === current ? "page" : undefined}>{i.icon && <Icon name={i.icon} className="size-4.5 flex-none" />}{i.label}{i.n !== undefined && <span className="text-sm tabular-nums opacity-65">{i.n}</span>}</Link>)}</SubNav>;
 }
+const PRODUITS = [{ href: "/admin/produits", label: "Tous les produits", icon: "box" }, { href: "/admin/produits/couverture", label: "Couverture et vidéos", icon: "film" }, { href: "/admin/produits/import", label: "Importer", icon: "upload" }];
+const COMMANDES = [{ href: "/admin/commandes", label: "Toutes les commandes", icon: "receipt" }, { href: "/admin/commandes/paniers", label: "Paniers abandonnés", icon: "bag" }];
+export const ProductTabs = ({ current }: { current: string }) => <Tabs label="Rubriques des produits" items={PRODUITS} current={current} />;
+export const OrderTabs = ({ current }: { current: string }) => <Tabs label="Rubriques des commandes" items={COMMANDES} current={current} />;
 export function Pager({ page, pages, total, href, noun }: { page: number; pages: number; total: number; href: (p: number) => string; noun: string }) {
   return <nav aria-label="Pagination" className="mt-5 flex flex-wrap items-center justify-between gap-4 text-sm text-pierre"><p>{total} {noun}{total > 1 ? "s" : ""}</p>{pages > 1 && <div className="flex items-center gap-2">{page > 1 && <Link className="abtn" href={href(page - 1)}>Précédent</Link>}<span className="px-2 tabular-nums">{page} / {pages}</span>{page < pages && <Link className="abtn" href={href(page + 1)}>Suivant</Link>}</div>}</nav>;
 }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { computeTotals, phoneKey, promotionAmount, type Promotion } from "../lib/pricing.ts";
+import { computeTotals, fullAddress, matchZones, phoneKey, promotionAmount, type Promotion } from "../lib/pricing.ts";
 const P = (o: Partial<Promotion> = {}): Promotion => ({ id: 1, name: "Test", code: "T10", kind: "percent", value: 10, startsAt: null, endsAt: null, maxUses: null, perCustomer: null, uses: 0, minAmount: 0, appliesTo: "all", active: true, productIds: [], excludedIds: [], categoryIds: [], ...o });
 const L = [{ productId: 1, categoryIds: [5], unitPrice: 10000, quantity: 2 }, { productId: 2, categoryIds: [6], unitPrice: 5000, quantity: 1 }];
 const Z = { id: 1, name: "Z", areas: [], fee: 2000, freeFrom: 20000, delay: "" };
@@ -30,3 +30,9 @@ test("livraison offerte calculée après remise", () => {
   assert.equal(computeTotals(L, { code: null, automatic: [] }, null).shipping, null);
 });
 test("numéros de téléphone équivalents", () => { for (const s of ["78 486 63 27", "+221 78 486 63 27", "00221784866327", "221784866327"]) assert.equal(phoneKey(s), "784866327"); });
+
+test("livraison : zones retrouvées d'après l'adresse", () => {
+  const z = [{ name: "Toutes destinations", areas: [] }, { name: "dkr", areas: [] }, { name: "Banlieue", areas: ["Pikine", "Guédiawaye"] }, { name: "Thiès", areas: [] }], n = (a: string) => matchZones(a, z).map((x) => x.name);
+  assert.deepEqual(n("Plateau, Dakar"), ["dkr"]); assert.deepEqual(n("GUEDIAWAYE cité 3"), ["Banlieue"]); assert.deepEqual(n("thies nord"), ["Thiès"]); assert.deepEqual(n("Pikine, Dakar"), ["Banlieue"]); assert.deepEqual(n("Saint-Louis"), []); assert.deepEqual(n("Dakarois"), []); assert.deepEqual(n(""), []);
+});
+test("adresse : un champ aujourd'hui, trois hier", () => { assert.equal(fullAddress({ address: "Rue 10", district: "", city: "" }), "Rue 10"); assert.equal(fullAddress({ address: "Rue 10", district: "Fann", city: "Dakar" }), "Rue 10, Fann, Dakar"); });
