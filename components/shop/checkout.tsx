@@ -6,7 +6,8 @@ import { Icon } from "@/components/ui";
 import { formatPrice, matchZones, plain, type Zone } from "@/lib/pricing";
 import { submitOrder, type CheckoutResult } from "@/app/(shop)/commande/actions";
 import { Lines, PromoCode, Totals, Undo, Vide } from "./cart-ui";
-import { refreshCart, useCart } from "./store";
+import type { Brouillon } from "@/lib/cart";
+import { garder, refreshCart, useCart } from "./store";
 import { track, visitId } from "./track";
 
 const Load = () => <div className="wrap py-14 md:py-20" role="status"><div className="h-12 w-64 animate-pulse rounded bg-champagne/60" /><div className="mt-10 grid gap-12 lg:grid-cols-[1.5fr_1fr] lg:gap-20"><div className="space-y-7">{[0, 1].map((i) => <div key={i} className="grid grid-cols-[6.5rem_1fr] gap-5 sm:grid-cols-[10.5rem_1fr]"><div className="cadre-s aspect-square animate-pulse bg-champagne/45" /><div className="space-y-3 pt-2"><div className="h-4 w-1/2 animate-pulse rounded bg-champagne/60" /><div className="h-4 w-1/4 animate-pulse rounded bg-champagne/45" /></div></div>)}</div><div className="cadre-s h-72 animate-pulse bg-champagne/40" /></div><span className="sr-only">Chargement du panier</span></div>;
@@ -49,12 +50,19 @@ function Zones({ zones, zone, near, pick, err }: { zones: Zone[]; zone: number |
   );
 }
 /** Commande en une page : nom, téléphone, adresse, livraison, commentaire facultatif. Rien d'autre n'est demandé. */
-export function Checkout({ methods, whatsapp, phone }: { methods: M[]; whatsapp: string; phone: string }) {
+export function Checkout({ methods, whatsapp, phone, brouillon }: { brouillon: Brouillon | null; methods: M[]; whatsapp: string; phone: string }) {
   const { cart, busy, sync } = useCart(), router = useRouter(), [res, setRes] = useState<CheckoutResult>({}), [sending, setSending] = useState(false), form = useRef<HTMLFormElement>(null), started = useRef(false);
-  const [zone, setZone] = useState<number | null>(null), [address, setAddress] = useState(""), chosen = useRef(false);
-  useEffect(() => { if (cart?.lines.length && !started.current) { started.current = true; track("begin_checkout", { value: cart.total }); } }, [cart]);
+  const [zone, setZone] = useState<number | null>(brouillon?.zone ?? null), [address, setAddress] = useState(brouillon?.address ?? ""), chosen = useRef(!!brouillon?.zone), [garde, setGarde] = useState(!!brouillon && !!(brouillon.name || brouillon.phone || brouillon.address || brouillon.comment));
+  const attente = useRef<ReturnType<typeof setTimeout>>(undefined), zoneVue = useRef(zone), dernier = useRef<Brouillon | null>(null), clos = useRef(false);
+  /** Chaque champ rempli est gardé avec le panier, même si les autres sont encore vides. */
+  const lire = () => { const f = form.current; if (!f) return; const x = new FormData(f), v = (k: string) => String(x.get(k) ?? ""); dernier.current = { name: v("name"), phone: v("phone"), address: v("address"), comment: v("comment"), zone: zoneVue.current }; };
+  const noter = () => { clearTimeout(attente.current); attente.current = undefined; const d = dernier.current; if (!d || clos.current) return; void garder(d); setGarde(!!(d.name + d.phone + d.address + d.comment).trim()); };
+  const plusTard = () => { lire(); clearTimeout(attente.current); attente.current = setTimeout(noter, 600); };
+  useEffect(() => { const part = () => { if (attente.current) noter(); }, cache = () => { if (document.hidden) part(); }; addEventListener("pagehide", part); document.addEventListener("visibilitychange", cache); return () => { part(); removeEventListener("pagehide", part); document.removeEventListener("visibilitychange", cache); }; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const effacer = () => { const f = form.current!; for (const k of ["name", "phone", "comment"]) (f.elements.namedItem(k) as HTMLInputElement).value = ""; setAddress(""); chosen.current = false; setZone(null); zoneVue.current = null; dernier.current = { name: "", phone: "", address: "", comment: "", zone: null }; noter(); setGarde(false); refreshCart(null); };
+  useEffect(() => { if (cart?.lines.length && !started.current) { started.current = true; track("begin_checkout", { value: cart.total }); lire(); noter(); if (zone) refreshCart(zone); } }, [cart]);
   const zones = cart?.zones, near = zones && address.trim().length >= 3 ? matchZones(address, zones).map((z) => z.id) : [], auto = zones?.length === 1 ? zones[0].id : near.length === 1 ? near[0] : null, known = !zone || !zones || zones.some((z) => z.id === zone);
-  const pick = (id: number | null) => { setZone(id); refreshCart(id); };
+  const pick = (id: number | null) => { setZone(id); zoneVue.current = id; refreshCart(id); plusTard(); };
   // Une zone unique, ou la seule qui corresponde à l'adresse, est proposée d'office. Dès que le client choisit lui-même, son choix ne bouge plus.
   useEffect(() => {
     if (!zones) return; if (!known) { chosen.current = false; pick(null); return; }
@@ -66,23 +74,23 @@ export function Checkout({ methods, whatsapp, phone }: { methods: M[]; whatsapp:
     <div><label htmlFor={name} className="etiq !text-base">{label}</label><input {...p} id={name} name={name} className="champ !min-h-14 !text-[1.0625rem]" aria-invalid={!!err[name]} aria-describedby={`${name}-e`} /><p id={`${name}-e`} className={`mt-1.5 text-sm ${err[name] ? "text-alerte" : "text-pierre"}`}>{err[name] ?? hint ?? ""}</p></div>
   );
   const send = async (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault(); setSending(true);
+    e.preventDefault(); clearTimeout(attente.current); attente.current = undefined; clos.current = true; setSending(true);
     const r = await submitOrder({ ...Object.fromEntries(new FormData(e.currentTarget)), zoneId: zone, total: cart.total, visit: visitId() }).catch((): CheckoutResult => ({ error: "Connexion interrompue. Vérifiez votre réseau, puis réessayez." }));
     if (r.redirect) { location.href = r.redirect; return; }
     if (r.token) { router.push(`/commande/${r.token}`); await refreshCart(null); return; }
-    setRes(r); setSending(false); refreshCart(zone);
+    clos.current = false; setRes(r); setSending(false); refreshCart(zone);
     requestAnimationFrame(() => (form.current?.querySelector<HTMLElement>("[aria-invalid=true]") ?? document.getElementById("checkout-error"))?.focus());
   };
   return (
-    <form ref={form} onSubmit={send} noValidate className="wrap grid gap-12 py-10 md:py-16 lg:grid-cols-[1.25fr_1fr] lg:gap-20">
-      <div><h1 className="t2">Votre commande</h1>
-        <div className="mt-9 space-y-5">
-          {F({ name: "name", label: "Nom et prénom", autoComplete: "name", autoCapitalize: "words" })}
-          {F({ name: "phone", label: "Numéro de téléphone", type: "tel", autoComplete: "tel", inputMode: "tel", placeholder: "77 123 45 67", hint: "Nous vous appelons pour confirmer." })}
+    <form ref={form} onSubmit={send} onInput={plusTard} noValidate className="wrap grid gap-12 py-10 md:py-16 lg:grid-cols-[1.25fr_1fr] lg:gap-20">
+      <div><h1 className="t2">Votre commande</h1><p className="mt-3 max-w-xl text-[.9375rem] text-pierre">Ce que vous écrivez ici est gardé avec votre panier, pour que notre équipe puisse vous aider à finaliser.{garde && <> <button type="button" onClick={effacer} className="underline underline-offset-4 hover:text-noir">Effacer mes informations</button></>}</p>
+        <div className="mt-8 space-y-5">
+          {F({ name: "name", label: "Nom et prénom", autoComplete: "name", autoCapitalize: "words", defaultValue: brouillon?.name })}
+          {F({ name: "phone", label: "Numéro de téléphone", type: "tel", autoComplete: "tel", inputMode: "tel", placeholder: "77 123 45 67", hint: "Nous vous appelons pour confirmer.", defaultValue: brouillon?.phone })}
           {F({ name: "address", label: "Adresse de livraison", autoComplete: "street-address", placeholder: "Quartier, rue ou repère, ville", value: address, onChange: (e) => setAddress(e.target.value) })}
         </div>
         {cart.zones.length ? <Zones zones={cart.zones} zone={zone} near={near} err={err.zone} pick={(id) => { chosen.current = true; pick(id); }} /> : <p className="cadre-s mt-8 bg-champagne px-6 py-5">Les livraisons ne sont pas encore ouvertes en ligne. Pour commander dès maintenant, {whatsapp ? <a className="underline underline-offset-4" href={`https://wa.me/${whatsapp}`}>écrivez-nous sur WhatsApp</a> : `appelez-nous au ${phone}`}.</p>}
-        <div className="mt-7"><label htmlFor="comment" className="etiq !text-base">Commentaire supplémentaire <span className="font-normal text-pierre">(facultatif)</span></label><textarea id="comment" name="comment" rows={3} maxLength={500} autoComplete="off" placeholder="Une précision sur votre commande ou votre livraison" className="champ block !text-[1.0625rem]" /></div>
+        <div className="mt-7"><label htmlFor="comment" className="etiq !text-base">Commentaire supplémentaire <span className="font-normal text-pierre">(facultatif)</span></label><textarea id="comment" name="comment" rows={3} maxLength={500} autoComplete="off" defaultValue={brouillon?.comment} placeholder="Une précision sur votre commande ou votre livraison" className="champ block !text-[1.0625rem]" /></div>
         {methods.length > 1 ? <fieldset className="mt-7"><legend className="etiq !text-base">Paiement</legend><div className="grid gap-2.5">{methods.map((m, i) => <label key={m.id} className="flex min-h-16 items-center gap-4 rounded-md border border-[#c8c3b9] bg-white px-4 py-3 has-checked:border-noir has-checked:ring-1 has-checked:ring-noir"><input type="radio" name="payment" value={m.id} defaultChecked={i === 0} className="size-5 accent-noir" /><span><span className="font-medium">{m.label}</span><span className="block text-sm text-pierre">{m.hint}</span></span></label>)}</div></fieldset> : <input type="hidden" name="payment" value={methods[0]?.id ?? ""} />}
       </div>
       <aside aria-label="Récapitulatif" className="cadre-s h-fit space-y-6 border-t-2 border-or bg-ivoire p-6 md:p-9 lg:sticky lg:top-28"><h2 className="t3">Récapitulatif</h2><Undo /><div className="!mt-1"><Lines cart={cart} serre /></div>

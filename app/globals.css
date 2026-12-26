@@ -87,10 +87,11 @@
 
   /* Entrée des sections, armée par la page elle-même : sans JavaScript tout reste visible. */
   [data-rv=attente] { opacity: 0; transform: translateY(26px); } [data-rv=vu] { transition: opacity var(--m-sec) var(--ease-luxe), transform var(--m-sec) var(--ease-luxe); }
-  /* Onglets du gestionnaire : seul défilement horizontal conservé, sur petit écran. */
-  /* Sous-rubriques : une seule ligne en haut de la page, dans le même ordre partout. */
-  .rubriques { display: flex; gap: .25rem; padding: .3125rem; margin-bottom: 1.75rem; border: 1px solid var(--color-trait); border-radius: .75rem; background: #fff; overflow-x: auto; scrollbar-width: none; width: fit-content; max-width: 100%; } .rubriques::-webkit-scrollbar { display: none; }
+    /* Sous-rubriques : en haut de la page, dans le même ordre partout. Elles passent à la ligne plutôt que d'être coupées. */
+  .rubriques { display: flex; gap: .25rem; padding: .3125rem; margin-bottom: 1.75rem; border: 1px solid var(--color-trait); border-radius: .75rem; background: #fff; flex-wrap: wrap; width: fit-content; max-width: 100%; }
   .rubriques a { display: flex; flex: none; align-items: center; gap: .6rem; min-height: 2.75rem; padding: 0 1.05rem; border-radius: .5rem; font-size: .96875rem; color: var(--color-pierre); white-space: nowrap; transition: background-color .2s, color .2s; } .rubriques a:hover { color: var(--color-noir); background: var(--color-ivoire); } .rubriques a[aria-current=page] { background: var(--color-noir); color: #fff; font-weight: 500; }
+  @media (max-width: 639px) { .rubriques a { min-height: 2.5rem; padding: 0 .8rem; gap: .45rem; font-size: .90625rem; } .rubriques { width: 100%; } .onglets { flex-wrap: wrap; } }
+  .barre-fine { scrollbar-width: thin; scrollbar-color: rgb(247 244 237 / .28) transparent; }
   .onglets { display: flex; gap: .25rem; overflow-x: auto; scrollbar-width: none; } .onglets::-webkit-scrollbar { display: none; } .onglets > * { flex: none; }
   dialog { margin: 0; max-width: none; max-height: none; color: inherit; } dialog::backdrop { background: rgb(10 10 10 / .6); }
   dialog.tiroir[open] { animation: tiroir calc(var(--m-trans) * .75) var(--ease-luxe); } dialog.recherche[open] { animation: volet calc(var(--m-trans) * .7) var(--ease-luxe); } dialog.menu[open] { animation: menu calc(var(--m-cat) * .75) var(--ease-luxe); } dialog[open]::backdrop { animation: voile .35s; }
@@ -117,16 +118,21 @@
   .cartes td { padding: 0 !important; } .cartes td:nth-child(6) { order: 1; } .cartes td:nth-child(1) { order: 0; } .cartes td:nth-child(2) { order: 2; } .cartes td:nth-child(4) { order: 3; font-weight: 500; } .cartes td:nth-child(5) { order: 4; } .cartes td:nth-child(7) { order: 5; } .cartes td:nth-child(6), .cartes td:nth-child(4) { text-align: right; }
 }
 
-/* Compteur de visiteurs : badge flottant, au-dessus des barres d'achat, sous les fenêtres. */
-.presence { display: inline-flex; align-items: center; gap: .6rem; max-width: 100%; padding: .55rem 1rem .55rem .85rem; border-radius: .25rem; border-bottom-right-radius: .9rem; border-top-left-radius: .9rem; font-size: .875rem; line-height: 1.3; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 1px rgb(255 255 255 / .16), 0 .5rem 1.6rem rgb(0 0 0 / .2); }
-.presence-point { flex: none; width: .5rem; height: .5rem; border-radius: 50%; background: #c9a45c; animation: presence-point 2.6s ease-in-out infinite; }
+/* Produits sur téléphone : une fiche par produit, prix, stock, état et actions toujours visibles. */
+@media (max-width: 767px) {
+  .cartes-p table { min-width: 0 !important; } .cartes-p table, .cartes-p tbody { display: block; } .cartes-p thead { display: block; padding: 0 1.25rem .75rem; } .cartes-p thead tr { border: 0; } .cartes-p th { padding: 0 !important; } .cartes-p th:not(:first-child) { display: none; }
+  .cartes-p thead th::after { content: "Tout sélectionner"; margin-left: .75rem; }
+  .cartes-p tbody tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; gap: .625rem 1rem; padding: 1rem 1.25rem; } .cartes-p td { padding: 0 !important; width: auto; }
+  .cartes-p td:nth-child(2) { grid-column: 2 / -1; } .cartes-p td:nth-child(3) { grid-column: 1 / 3; } .cartes-p td:nth-child(4)::before { content: "Stock "; color: var(--color-pierre); font-size: .875rem; } .cartes-p td:nth-child(4) button { margin-left: 0; min-width: 0; } .cartes-p td:nth-child(5) { text-align: right; } .cartes-p td:nth-child(6) { grid-column: 1 / -1; text-align: right; }
+}
+
+/* Compteur de visiteurs : petit badge flottant, au-dessus des barres d'achat, sous les fenêtres. */
+.presence { display: inline-flex; align-items: baseline; gap: .5rem; max-width: 100%; padding: .4rem .75rem; border-radius: .25rem; border-bottom-right-radius: .7rem; border-top-left-radius: .7rem; font-size: .75rem; line-height: 1.3; white-space: nowrap; font-variant-numeric: tabular-nums; box-shadow: 0 0 0 1px rgb(255 255 255 / .14), 0 .3rem 1rem rgb(0 0 0 / .16); }
+.presence strong { font-weight: 600; }
 .presence-fixe { position: fixed; left: 1rem; z-index: 25; max-width: calc(100vw - 2rem); pointer-events: none; animation: presence-entree .5s ease-out both; transition: bottom .3s ease; }
 .presence-bas { bottom: max(1rem, env(safe-area-inset-bottom)); }
 .presence-haut { top: calc(var(--haut, 4.8rem) + .75rem); }
 body:has([data-barre="bas"]:not([inert])) .presence-bas { bottom: calc(5.4rem + env(safe-area-inset-bottom)); }
-/* Téléphone : le bouton Pause de la couverture passe au-dessus du badge. */
-@media (max-width: 47.99rem) { body:has(.presence-bas) [data-pause] { bottom: 4.4rem; } }
 @media (min-width: 64rem) { .presence-fixe { left: 1.5rem; } .presence-bas { bottom: 1.5rem; } body:has([data-barre="bas"]:not([inert])) .presence-bas { bottom: 1.5rem; } }
-@keyframes presence-point { 50% { opacity: .35; } }
 @keyframes presence-entree { from { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .presence-point, .presence-fixe { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .presence-fixe { animation: none; } }

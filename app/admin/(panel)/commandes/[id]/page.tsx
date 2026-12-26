@@ -41,7 +41,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           <p>{!mail ? "Aucun e-mail n'a été envoyé pour cette commande." : mail.status === "sent" ? `Envoyé le ${fmtDate(mail.sent_at)}.${mail.error ? ` ${mail.error} : renvoyez-le si vous ne l'avez pas reçu.` : ""}` : !mailReady() ? "L'envoi d'e-mails n'est pas encore configuré." : mail.status === "failed" ? ("L'envoi est repris tout seul tant que le gestionnaire est ouvert.") : "L'e-mail part dans un instant."}</p>
           {mail?.status === "failed" && <p className="mt-2 break-words text-sm text-pierre">{mail.error}</p>}
           <div className="mt-4"><MailButton id={id} sent={mail?.status === "sent"} /></div></Panel>
-        <Panel title="Note interne"><ActionForm action={saveNote} submit="Enregistrer la note"><input type="hidden" name="id" value={id} /><Area label="Visible de vous seul" name="note" rows={3} defaultValue={o.admin_note} /></ActionForm></Panel>
+        <Panel title="Note interne"><ActionForm action={saveNote} submit="Enregistrer la note"><input type="hidden" name="id" value={id} /><Area id="f-admin-note" label="Visible de vous seul" name="note" rows={3} defaultValue={o.admin_note} /></ActionForm></Panel>
       </div></div></>
   );
 }

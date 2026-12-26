@@ -58,10 +58,8 @@ export const saveBrand = async (_: Result, f: FormData): Promise<Result> => act(
 });
 export const saveMotion = async (raw: unknown): Promise<Result> => act(async (a) => { await patch("motion", cleanMotion(raw)); await logActivity(a, "modification", "vitesse des animations"); return "Vitesses publiées sur la boutique."; });
 export const saveVisitors = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
-  const n = (k: keyof typeof BORNES, l: string) => int(f, k, l, { required: true, min: BORNES[k][0], max: BORNES[k][1] })!, min = n("min", "Nombre minimum"), max = n("max", "Nombre maximum"), text = str(f, "text", 80);
-  if (max < min) throw new ShopError("Le nombre maximum doit dépasser le nombre minimum.");
-  if (text && !text.includes("{n}")) throw new ShopError("Ajoutez {n} dans le texte, à l'endroit où le nombre doit apparaître.");
-  const v = cleanPresence({ publicDisplay: bool(f, "publicDisplay"), mode: str(f, "mode"), min, max, interval: n("interval", "Durée"), refresh: n("refresh", "Mise à jour"), seuil: n("seuil", "Montrer à partir de"), text: typo(text), color: str(f, "color", 7), bg: str(f, "bg", 7), position: str(f, "position", 4) });
+  const n = (k: keyof typeof BORNES, l: string) => int(f, k, l, { required: true, min: BORNES[k][0], max: BORNES[k][1] })!;
+  const v = cleanPresence({ publicDisplay: bool(f, "publicDisplay"), refresh: n("refresh", "Mise à jour"), seuil: n("seuil", "Montrer à partir de"), color: str(f, "color", 7), bg: str(f, "bg", 7), position: str(f, "position", 4) });
   if (contraste(v.color, v.bg) < 1.6) throw new ShopError("Le texte et le fond ont presque la même couleur. Choisissez-en deux plus éloignées.");
   await patch("visitors", v); await logActivity(a, "modification", "compteur de visiteurs", "", v.publicDisplay ? "affiché" : "désactivé"); return v.publicDisplay ? "Compteur enregistré et visible sur la boutique." : "Compteur enregistré et désactivé.";
 });

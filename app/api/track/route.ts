@@ -12,9 +12,10 @@ export async function POST(req: Request) {
   const b = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!b || !UUID.test(String(b.visit)) || !UUID.test(String(b.visitor))) return done();
   if (await limited(req, "track", 240, 60)) return done();
+  if (b.type === "leave") { await sql`update visits set left_at = now() where id = ${String(b.visit)}`; return done(); }
   const path = String(b.path ?? "/").slice(0, 200), ref = String(b.referrer ?? "").slice(0, 120);
   if (path.startsWith("/admin")) return done();
-  await sql`insert into visits (id, visitor_id, device, landing, referrer) values (${String(b.visit)}, ${String(b.visitor)}, ${/mobi|android|iphone/i.test(ua) ? "mobile" : "desktop"}, ${path}, ${ref}) on conflict (id) do update set last_seen = now()`;
+  await sql`insert into visits (id, visitor_id, device, landing, referrer) values (${String(b.visit)}, ${String(b.visitor)}, ${/mobi|android|iphone/i.test(ua) ? "mobile" : "desktop"}, ${path}, ${ref}) on conflict (id) do update set last_seen = now(), left_at = null`;
   if (TYPES.includes(String(b.type))) {
     const pid = Number.isSafeInteger(b.productId) ? (b.productId as number) : null;
     await sql`insert into analytics_events (visit_id, type, path, product_id) values (${String(b.visit)}, ${String(b.type)}, ${path}, (select id from products where id = ${pid}))`;

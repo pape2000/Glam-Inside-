@@ -27,7 +27,10 @@ function boot(pixels: Pixel[]) {
 export function Analytics({ pixels }: { pixels: Pixel[] }) {
   const path = usePathname(), [ask, setAsk] = useState(false);
   useEffect(() => { track("page_view"); }, [path]);
-  useEffect(() => { const t = setInterval(() => document.visibilityState === "visible" && track("ping"), 45_000); return () => clearInterval(t); }, []);
+  useEffect(() => { const t = setInterval(() => document.visibilityState === "visible" && track("ping"), 45_000), pars = () => track("leave"), revient = (e: PageTransitionEvent) => { if (e.persisted) track("ping"); }, voit = () => { if (!document.hidden) track("ping"); };
+    // Le départ est signalé tout de suite ; le retour aussi, y compris par le bouton « Précédent » du navigateur.
+    addEventListener("pagehide", pars); addEventListener("pageshow", revient); document.addEventListener("visibilitychange", voit);
+    return () => { clearInterval(t); removeEventListener("pagehide", pars); removeEventListener("pageshow", revient); document.removeEventListener("visibilitychange", voit); }; }, []);
   useEffect(() => {
     if (!pixels.length) return;
     let c: string | null = null; try { c = localStorage.getItem("gi_accord"); } catch {}

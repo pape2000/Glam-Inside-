@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Donut, Funnel, OrdersBars, Revenue, Top, Traffic } from "@/components/admin/charts";
+import { Donut, Funnel, OrdersBars, Revenue, Traffic } from "@/components/admin/charts";
+import { Podium } from "@/components/admin/podium";
 import { Empty, fmtDate, Head, Panel } from "@/components/admin/ui";
 import { Icon, src } from "@/components/ui";
 import { requireAdmin } from "@/lib/auth";
@@ -22,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <Head title={`Bonjour, ${a.name.split(" ")[0]}`} text={`Du ${day(r.from)} au ${day(new Date(+r.to - 1))}. Chiffres tirés des commandes et des visites enregistrées.`}>
-        <div className="flex w-full min-w-0 flex-col items-start gap-3 lg:w-auto lg:items-end"><nav aria-label="Période" className="onglets max-w-full rounded-lg border border-trait bg-white p-1">{PERIODS.map(([k, l]) => <Link key={k} href={k === "perso" ? `/admin?periode=perso&${q}` : `/admin?periode=${k}`} scroll={false} aria-current={r.key === k ? "true" : undefined} className="flex min-h-10 items-center rounded-md px-3.5 text-[.9375rem] text-pierre hover:text-noir aria-[current=true]:bg-noir aria-[current=true]:text-white">{l}</Link>)}</nav>
+        <div className="flex w-full min-w-0 flex-col items-start gap-3 lg:w-auto lg:items-end"><nav aria-label="Période" className="onglets max-w-full rounded-lg max-sm:grid max-sm:w-full max-sm:grid-cols-3 max-sm:[&>a]:justify-center max-sm:[&>a]:px-1 border border-trait bg-white p-1">{PERIODS.map(([k, l]) => <Link key={k} href={k === "perso" ? `/admin?periode=perso&${q}` : `/admin?periode=${k}`} scroll={false} aria-current={r.key === k ? "true" : undefined} className="flex min-h-10 items-center rounded-md px-3.5 text-[.9375rem] text-pierre hover:text-noir aria-[current=true]:bg-noir aria-[current=true]:text-white">{l}</Link>)}</nav>
           {r.key === "perso" && <form className="flex flex-wrap items-center gap-2"><input type="hidden" name="periode" value="perso" /><input type="date" name="du" aria-label="Du" required defaultValue={iso(r.from)} className="champ !min-h-11 !w-auto" /><span>au</span><input type="date" name="au" aria-label="Au" required defaultValue={iso(new Date(+r.to - 1))} className="champ !min-h-11 !w-auto" /><button className="abtn">Appliquer</button></form>}</div>
       </Head>
       {todo.length > 0 && <ul className="mb-7 grid gap-3 md:grid-cols-2">{todo.map((t) => <li key={t.h} className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-or/40 bg-white px-6 py-5"><div><p className="font-medium">{t.t}</p><p className="text-[.9375rem] text-pierre">{t.x}</p></div><Link href={t.h} className="abtn abtn-p">{t.l}</Link></li>)}</ul>}
@@ -41,14 +42,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
         <Panel title="Chiffre d'affaires" className="xl:col-span-2">{c.revenue ? <Revenue data={d.series} unit={r.unit} /> : none("Pas encore de vente confirmée", "La courbe apparaîtra dès qu'une commande sera confirmée sur cette période.", "receipt")}</Panel>
+        <Panel title="Produits les plus vendus" className="xl:col-span-2" aside={<span className="text-sm text-pierre">Commandes confirmées et livrées</span>}>{d.top.length ? <><Podium data={d.top} />{c.attente > 0 && <p className="mt-5 text-sm text-pierre">{c.attente > 1 ? `${num(c.attente)} commandes en attente ne comptent` : "Une commande en attente ne compte"} pas encore : {c.attente > 1 ? "elles entreront" : "elle entrera"} dans le classement une fois confirmée{c.attente > 1 ? "s" : ""} ou livrée{c.attente > 1 ? "s" : ""}.</p>}</> : none("Classement vide", "Il se construit à partir des commandes confirmées ou livrées.", "star")}</Panel>
+        <Panel title="Ventes par catégorie, en FCFA">{d.categories.length ? <><Donut money data={d.categories.map((k) => ({ name: k.name, value: k.value }))} /><p className="mt-5 border-t border-trait pt-4 text-sm leading-relaxed tabular-nums text-pierre">Articles {formatPrice(c.articles)}{c.remises > 0 && <> − remises {formatPrice(c.remises)}</>}{c.livraison > 0 && <> + livraison {formatPrice(c.livraison)}</>} = chiffre d&apos;affaires <strong className="whitespace-nowrap font-medium text-noir">{formatPrice(c.revenue)}</strong></p></> : none("Rien à répartir", "Les catégories vendues apparaîtront après vos premières commandes confirmées.", "folder")}</Panel>
+        <Panel title="Répartition des commandes">{c.orders ? <Donut href={`/admin/commandes?${q}&vue=`} data={groups} /> : none("Aucune commande", "Un clic sur le graphique ouvrira les commandes concernées.", "receipt")}</Panel>
         <Panel title="Visiteurs et commandes">{c.visitors || c.orders ? <Traffic data={d.series} unit={r.unit} /> : none("Aucune visite enregistrée", "La mesure commence dès la première visite de la boutique.", "eye")}</Panel>
         <Panel title="Évolution des commandes">{c.orders ? <OrdersBars data={d.series} unit={r.unit} /> : none("Aucune commande", "Choisissez une période plus large, ou attendez la première commande.", "receipt")}</Panel>
-        <Panel title="Produits les plus vendus">{d.top.length ? <Top data={d.top} /> : none("Classement vide", "Il se construit à partir des commandes confirmées.", "star")}</Panel>
-        <Panel title="Ventes par catégorie, en FCFA">{d.categories.length ? <Donut money data={d.categories.map((k) => ({ name: k.name, value: k.value }))} /> : none("Rien à répartir", "Les catégories vendues apparaîtront après vos premières commandes confirmées.", "folder")}</Panel>
-        <Panel title="Répartition des commandes">{c.orders ? <Donut href={`/admin/commandes?${q}&vue=`} data={groups} /> : none("Aucune commande", "Un clic sur le graphique ouvrira les commandes concernées.", "receipt")}</Panel>
-        <Panel title="De la visite à la commande">{c.conversion !== null ? <Funnel rate={c.conversion} steps={[["Visites", c.visits], ["Ont vu un produit", d.funnel.view_product ?? 0], ["Ont ajouté au panier", d.funnel.add_to_cart ?? 0], ["Ont commencé à commander", d.funnel.begin_checkout ?? 0], ["Ont commandé", c.buying]]} /> : none("Pas assez de données", "Le taux se calcule dès qu'une visite est enregistrée.", "percent")}</Panel>
+        <Panel title="De la visite à la commande" className="xl:col-span-2">{c.conversion !== null ? <Funnel rate={c.conversion} steps={[["Visites", c.visits], ["Ont vu un produit", d.funnel.view_product ?? 0], ["Ont ajouté au panier", d.funnel.add_to_cart ?? 0], ["Ont commencé à commander", d.funnel.begin_checkout ?? 0], ["Ont commandé", c.buying]]} /> : none("Pas assez de données", "Le taux se calcule dès qu'une visite est enregistrée.", "percent")}</Panel>
       </div>
-      <p className="mt-6 flex items-center gap-2 text-sm text-pierre"><Icon name="check" className="size-4" />Les robots et le compteur simulé sont exclus de ces chiffres.</p>
+      <p className="mt-6 flex items-center gap-2 text-sm text-pierre"><Icon name="check" className="size-4" />Tous ces chiffres viennent des commandes et des visites réelles. Les robots sont exclus.</p>
     </>
   );
 }

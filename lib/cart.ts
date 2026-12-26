@@ -13,13 +13,15 @@ export async function cartId() {
   const v = (await cookies()).get(COOKIE)?.value;
   return v && UUID.test(v) ? v : null;
 }
-export async function clearCartCookie() { (await cookies()).delete(COOKIE); }
+const poser = async (id: string) => (await cookies()).set(COOKIE, id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" && !process.env.ALLOW_INSECURE_COOKIES, maxAge: 60 * 60 * 24 * 60, path: "/" });
+/** Le numéro du panier est donné dès la première page, avant tout ajout : deux ajouts simultanés tombent dans le même panier. Rien n'est écrit en base. */
+export async function reserverPanier() { if (!(await cartId())) await poser(crypto.randomUUID()); }
+/** Commande passée : le visiteur repart avec un panier neuf. */
+export const nouveauPanier = () => poser(crypto.randomUUID());
 async function ensureCart() {
   const id = await cartId();
-  if (id) { const [c] = await sql`select id from carts where id = ${id} and status = 'active'`; if (c) return id; }
-  const [c] = await sql`insert into carts default values returning id`;
-  (await cookies()).set(COOKIE, c.id, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production" && !process.env.ALLOW_INSECURE_COOKIES, maxAge: 60 * 60 * 24 * 60, path: "/" });
-  return c.id as string;
+  if (id) { await sql`insert into carts (id) values (${id}) on conflict (id) do nothing`; const [c] = await sql`select 1 from carts where id = ${id} and status = 'active'`; if (c) return id; }
+  const neuf = crypto.randomUUID(); await sql`insert into carts (id) values (${neuf})`; await poser(neuf); return neuf;
 }
 
 export async function loadLines(db: typeof sql, id: string, lock = false): Promise<(CartLine & { categoryIds: number[] })[]> {
@@ -85,4 +87,16 @@ export async function setQuantity(itemId: number, quantity: number) {
 export async function setCode(code: string | null) {
   const id = await cartId(); if (!id) return;
   await sql`update carts set promo_code = ${code?.trim().toUpperCase().slice(0, 40) || null}, updated_at = now() where id = ${id} and status = 'active'`;
+}
+
+export type Brouillon = { name: string; phone: string; address: string; comment: string; zone: number | null };
+/** Ce que le client a déjà écrit, champ par champ. Un champ vidé est effacé, un champ jamais rempli reste vide : rien n'est exigé ici. */
+export async function garderBrouillon(b: Brouillon) {
+  const id = await cartId(); if (!id) return; const t = (s: string, n: number) => s.replace(/[\u0000-\u0008\u000b-\u001f]/g, "").trim().slice(0, n) || null;
+  await sql`update carts set customer_name = ${t(b.name, 120)}, phone = ${t(b.phone, 30)}, address = ${t(b.address, 250)}, comment = ${t(b.comment, 500)}, zone_id = (select id from delivery_zones where id = ${b.zone}), checkout_at = coalesce(checkout_at, now()), updated_at = now()
+    where id = ${id} and status = 'active' and exists (select 1 from cart_items where cart_id = ${id})`;
+}
+export async function lireBrouillon(): Promise<Brouillon | null> {
+  const id = await cartId(); if (!id) return null; const [c] = await sql`select customer_name, phone, address, comment, zone_id from carts where id = ${id} and status = 'active'`;
+  return c ? { name: c.customer_name ?? "", phone: c.phone ?? "", address: c.address ?? "", comment: c.comment ?? "", zone: c.zone_id } : null;
 }

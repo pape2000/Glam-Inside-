@@ -6,10 +6,10 @@ const store = (k: "localStorage" | "sessionStorage", key: string) => {
   try { let v = window[k].getItem(key); if (!v) window[k].setItem(key, (v = crypto.randomUUID())); return v; } catch { return (mem[key] ??= crypto.randomUUID()); }
 };
 export const visitId = () => store("sessionStorage", "gi_visite");
-export function track(type: Ev | "ping", d: { productId?: number; value?: number; name?: string; orderId?: number } = {}) {
+export function track(type: Ev | "ping" | "leave", d: { productId?: number; value?: number; name?: string; orderId?: number } = {}) {
   if (type !== "purchase")
     fetch("/api/track", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type, visit: visitId(), visitor: store("localStorage", "gi_visiteur"), path: location.pathname, referrer: document.referrer && !document.referrer.startsWith(location.origin) ? new URL(document.referrer).hostname : "", productId: d.productId }) }).catch(() => {});
-  if (type !== "ping") pixels(type, d);
+  if (type !== "ping" && type !== "leave") pixels(type, d);
 }
 const NAMES: Record<string, Partial<Record<Ev, string>>> = {
   meta: { view_product: "ViewContent", add_to_cart: "AddToCart", begin_checkout: "InitiateCheckout", purchase: "Purchase" },

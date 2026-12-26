@@ -14,7 +14,10 @@ export const clearError = () => set({ error: null });
 export const forget = () => set({ removed: null });
 
 const OFF = "Connexion interrompue. Vérifiez votre réseau, puis réessayez.";
-const post = async (body: Record<string, unknown>) => { const r = await fetch("/api/cart", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, zone: state.zone }) }); return { ok: r.ok, d: await r.json() }; };
+/** Les demandes partent une par une, dans l'ordre : deux ajouts rapides ne se croisent jamais. */
+let file: Promise<unknown> = Promise.resolve(), vol = 0;
+const post = (body: Record<string, unknown>) => { const go = () => envoyer(body).finally(() => { vol--; }), p = vol++ ? file.then(go, go) : go(); file = p.catch(() => {}); return p; };
+const envoyer = async (body: Record<string, unknown>) => { const r = await fetch("/api/cart", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, zone: state.zone }) }); return { ok: r.ok, d: await r.json() }; };
 
 export async function refreshCart(zone = state.zone) {
   if (zone !== state.zone) set({ zone });
@@ -55,3 +58,6 @@ export function removeLine(line: CartLine) {
   setQty(line.id, 0); set({ removed: { line, at: Date.now() } }); clearTimeout(oubli); oubli = setTimeout(forget, 8000);
 }
 export async function undoRemove() { const r = state.removed; if (!r) return; set({ removed: null }); await cartAction({ action: "add", id: r.line.productId, variantId: r.line.variantId, quantity: r.line.quantity }); }
+
+/** Garde ce que le client écrit dans le formulaire. Une panne ici ne le gêne pas : il peut continuer et commander. */
+export const garder = (d: { name: string; phone: string; address: string; comment: string; zone: number | null }) => fetch("/api/cart", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "draft", ...d }) }).then((r) => r.ok, () => false);

@@ -56,9 +56,14 @@ export const resendMail = async (id: number): Promise<Result> => act(async (a) =
   await logActivity(a, "e-mail renvoyé", "commande", id); return "E-mail envoyé.";
 });
 export const markContacted = async (id: string): Promise<Result> => act(async (a) => {
-  const r = await sql`update carts set recovery = 'contacted', contacted_at = now() where id = ${id} and contact_consent and status = 'active' returning id`;
-  if (!r.length) throw new ShopError("Ce client n'a pas donné son accord pour être recontacté.");
+  const r = await sql`update carts set recovery = 'contacted', contacted_at = now() where id = ${id} and phone is not null and status = 'active' returning id`;
+  if (!r.length) throw new ShopError("Ce panier n'a pas de numéro de téléphone, ou il vient d'être commandé.");
   await logActivity(a, "relance", "panier", id); return "Relance notée.";
+});
+export const eraseCartContact = async (id: string): Promise<Result> => act(async (a) => {
+  const r = await sql`update carts set customer_name = null, phone = null, address = null, comment = null, zone_id = null where id = ${id} and status = 'active' returning id`;
+  if (!r.length) throw new ShopError("Ce panier vient d'être commandé : ses coordonnées sont celles de la commande.");
+  await logActivity(a, "coordonnées effacées", "panier", id); return "Coordonnées effacées. Le panier reste compté.";
 });
 export const saveZone = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
   const id = int(f, "id", "Zone"), v = { name: str(f, "name", 80), areas: str(f, "areas", 1500).split(/[,\n]/).map((s) => s.trim()).filter(Boolean).slice(0, 80), on_call: bool(f, "on_call"), fee: bool(f, "on_call") ? 0 : int(f, "fee", "Frais", { required: true })!, free_from: bool(f, "on_call") ? null : int(f, "free_from", "Livraison offerte dès", { min: 1 }), delay: str(f, "delay", 80), active: bool(f, "active") };

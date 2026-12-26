@@ -1,11 +1,12 @@
-import { addItem, getCart, setCode, setQuantity, ShopError } from "@/lib/cart";
-import { dbReady, sql } from "@/lib/db";
-import { cartId } from "@/lib/cart";
+import { addItem, garderBrouillon, getCart, reserverPanier, setCode, setQuantity, ShopError } from "@/lib/cart";
+import { dbReady } from "@/lib/db";
+import { limited } from "@/lib/rate-limit";
 
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
 const int = (v: unknown) => (Number.isSafeInteger(Number(v)) && v !== null && v !== "" ? Number(v) : null);
 export async function GET(req: Request) {
   if (!dbReady) return reply({ error: "La boutique n'est pas encore reliée à sa base de données." }, 503);
+  await reserverPanier();
   return reply(await getCart(int(new URL(req.url).searchParams.get("zone"))));
 }
 export async function POST(req: Request) {
@@ -18,12 +19,9 @@ export async function POST(req: Request) {
     if (b.action === "add" && id && q && q > 0) await addItem(id, int(b.variantId), Math.min(q, 50));
     else if (b.action === "quantity" && id && q !== null) await setQuantity(id, q);
     else if (b.action === "code") await setCode(typeof b.code === "string" ? b.code : null);
-    else if (b.action === "contact" && b.consent === true && typeof b.phone === "string") {
-      const c = await cartId();
-      if (c) await sql`update carts set phone = ${b.phone.slice(0, 30)}, customer_name = ${String(b.name ?? "").slice(0, 120) || null}, contact_consent = true, updated_at = now() where id = ${c} and status = 'active'`;
-    } else if (b.action === "contact") {
-      const c = await cartId();
-      if (c) await sql`update carts set phone = null, customer_name = null, contact_consent = false where id = ${c} and status = 'active'`;
+    else if (b.action === "draft") {
+      if (await limited(req, "brouillon", 90, 60)) return reply({ ok: false }, 429);
+      const t = (k: string) => (typeof b[k] === "string" ? (b[k] as string) : ""); await garderBrouillon({ name: t("name"), phone: t("phone"), address: t("address"), comment: t("comment"), zone: int(b.zone) }); return reply({ ok: true });
     } else return reply({ error: "Requête invalide." }, 400);
     return reply(await getCart(int(b.zone)));
   } catch (e) {

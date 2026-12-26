@@ -5,7 +5,7 @@ export async function seedContent(sql) {
   await put("brand", { name: "Glam'Inside", slogan: "Parfumerie & accessoires", logo: null, mark: null, favicon: null, announcement: "",
     about: "Une collection raffinée de parfums, de lunettes et d'accessoires, choisie pour celles et ceux qui recherchent l'exclusivité." });
   await put("contact", { phone: "+221 78 486 63 27", whatsapp: "221784866327", email: "glaminsidesn@gmail.com", address: "" });
-  await put("visitors", { mode: "real", publicDisplay: false, min: 3, max: 12, interval: 20 });
+  await put("visitors", { publicDisplay: false });
   await put("pages", {
     livraison: { title: "Livraison", body: "Les frais et les délais dépendent de votre destination. Si un tarif est fixé pour votre zone, il s'affiche avant la validation de votre commande. Sinon, nous convenons des frais avec vous par téléphone, avant toute expédition.\n\nNous vous appelons au numéro indiqué pour confirmer la commande et convenir du passage du livreur. Pensez à vérifier votre numéro et à préciser votre quartier.\n\nUne question ? Écrivez-nous sur WhatsApp ou appelez-nous, 7 jours sur 7." },
     retours: { title: "Retours et échanges", body: "Un article ne vous convient pas ou présente un défaut ? Contactez-nous dès la réception, avec votre numéro de commande et une photographie de l'article.\n\nNous étudions chaque demande avec vous et vous confirmons la solution retenue avant tout retour." },

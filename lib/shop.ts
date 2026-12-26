@@ -107,7 +107,7 @@ export const pickProducts = cached("pick", async (o: PickOptions): Promise<Card[
   }
   const r = await sql<Card[]>`select ${cols()} from product_cards where ${visible()}
     ${o.category ? sql`and ${o.category} = any(category_ids)` : sql``} ${o.onlyAvailable || o.mode === "new" ? sql`and available` : sql``}
-    ${o.mode === "best" ? sql`and sales_count > 0` : sql``} ${o.mode !== "best" && o.exclude?.length ? sql`and not (id = any(${o.exclude}))` : sql``}
+    ${o.mode === "best" ? sql`and sales_count > 0 and available` : sql``} ${o.mode !== "best" && o.exclude?.length ? sql`and not (id = any(${o.exclude}))` : sql``}
     order by ${o.mode === "best" ? sql`sales_count desc, id` : o.mode === "new" ? newest() : sql`featured desc, available desc, ${newest()}`} limit ${limit}`;
   // Trois ventes au moins, mais pas encore quatre : la place libre revient au produit le plus consulté des visiteurs, puis à une pièce vedette.
   const place = Math.min(limit, 4) - r.length;
