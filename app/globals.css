@@ -73,7 +73,10 @@
   .panneau .legende { opacity: 0; transform: translateY(12px); transition: opacity .2s, transform .5s var(--ease-luxe); } .panneau[data-ouvert] .legende { opacity: 1; transform: none; transition: opacity .55s .3s, transform .7s .3s var(--ease-luxe); }
   .panneau .replie { opacity: 1; transition: opacity .35s .15s; } .panneau[data-ouvert] .replie { opacity: 0; transition: opacity .1s; }
   .panneau .sac { bottom: 1.5rem; right: 1.5rem; animation: voile .5s .35s both; }
-  @media (min-width: 1024px) { .panneau .replie { left: 50%; bottom: 1.5rem; max-height: 37%; writing-mode: vertical-rl; transform: translateX(-50%) rotate(180deg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .75rem; } }
+  @media (min-width: 1024px) { .panneau .replie { left: 50%; bottom: 1.5rem; max-height: 37%; writing-mode: vertical-rl; transform: translateX(-50%) rotate(180deg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .75rem; }
+    /* Panneau replié : la photo occupe le haut, le nom repose sur un pied uni, jamais sur l'étiquette du flacon. */
+    .panneau .scene { transition: height .85s var(--ease-luxe), transform 1.2s var(--ease-luxe); } .panneau:not([data-ouvert]) .scene { height: 62%; }
+    .panneau:not([data-ouvert]) .ombre { background: linear-gradient(to top, #15110d 38.2%, rgb(21 17 13 / .55) 44%, transparent 58%); } }
   @media (max-width: 1023px) { .panneau { flex: none; height: 5.75rem; } .panneau[data-ouvert] { height: 25rem; } .panneau .piece { width: 21rem; left: auto; right: 0; top: 50%; transform: translate(34%, -50%) scale(.27); } .panneau[data-ouvert] .piece { right: 50%; top: 40%; transform: translate(50%, -50%) scale(.92); } .panneau .replie { left: 1.25rem; right: 9rem; top: 50%; transform: translateY(-50%); } .panneau .scene { object-position: 50% 42%; } .panneau:not([data-ouvert]) .ombre { background: linear-gradient(to right, rgb(10 8 6 / .78), rgb(10 8 6 / .25) 70%); } .panneau .sac { bottom: 1.25rem; right: 1.25rem; } }
 
   /* Loupe : la photo grandit sous le curseur, à l'endroit visé. */
