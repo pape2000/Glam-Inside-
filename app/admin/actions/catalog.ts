@@ -4,7 +4,9 @@ import { act, bool, idList, int, json, str, type Result } from "@/lib/action";
 import { logActivity } from "@/lib/auth";
 import { ShopError } from "@/lib/cart";
 import { fold, parseCatalogue, slugify, type Feature } from "@/lib/catalogue";
-import { sql } from "@/lib/db";
+import { sql, type Tx } from "@/lib/db";
+import { cleanPlacements, emplacements, placer } from "@/lib/classement";
+import type { Section } from "@/lib/section-types";
 import { importCatalogue, type ImportReport } from "@/lib/import-catalogue";
 import { adopt, removeMediaIfUnused, storageReady, storeUpload } from "@/lib/media";
 
@@ -25,6 +27,7 @@ export async function listMedia(q: string, page = 0): Promise<{ items: MediaHit[
     where m.storage_key is not null ${words.length ? sql`and (c.search_text like all(${words}) or (c.id is null and lower(m.alt) like all(${words})))` : sql``} order by (c.id is null) desc, m.created_at desc, c.name, m.id limit ${n + 1} offset ${off}`;
   return { items: r.slice(0, n).map((x) => ({ id: x.id, label: x.label, width: x.width, height: x.height })), more: r.length > n };
 }
+const publishedSections = async (tx: Tx) => ((await tx`select snapshot from section_publications order by id desc limit 1`)[0]?.snapshot ?? []) as Section[];
 type VariantIn = { id?: number; name: string; price: string | number | null; stock: string | number | null; sku?: string; active: boolean; values?: number[] };
 const optInt = (v: unknown, label: string) => { const s = String(v ?? "").replace(/\s/g, ""); if (!s) return null; const n = Number(s); if (!Number.isSafeInteger(n) || n < 0 || n > 1e9) throw new ShopError(`${label} : saisissez un nombre entier.`); return n; };
 
@@ -34,7 +37,9 @@ export const saveProduct = async (_: Result, f: FormData): Promise<Result> => ac
   const regular = int(f, "price", "Prix", { required: true })!, promo = int(f, "promo", "Prix promotionnel");
   if (promo !== null && promo >= regular) throw new ShopError("Le prix promotionnel doit être inférieur au prix normal.");
   const status = str(f, "status"); if (!["draft", "published", "sold_out", "disabled"].includes(status)) throw new ShopError("Choisissez un état valide.");
-  const stock = int(f, "stock", "Quantité"), kind = str(f, "kind", 60), sku = str(f, "sku", 80) || null;
+  const stock = int(f, "stock", "Quantité"), kind = str(f, "kind", 60);
+  // La référence n'est plus demandée : une référence déjà enregistrée reste en place et continue d'aider la recherche.
+  const sku = id ? ((await sql`select sku from products where id = ${id}`)[0]?.sku as string | null) ?? null : null;
   const features = json<Feature[]>(f, "features", []).filter((x) => x.label?.trim() && x.value?.trim()).slice(0, 30).map((x) => ({ label: String(x.label).trim().slice(0, 80), value: String(x.value).trim().slice(0, 400) }));
   const cats = idList(json(f, "categories", [])), tags = idList(json(f, "tags", [])), images = json<{ id: string; alt: string }[]>(f, "images", []).filter((i) => /^[0-9a-f-]{36}$/.test(i.id)).slice(0, 20);
   const variants = json<VariantIn[]>(f, "variants", []).map((v) => ({ ...v, values: idList(v.values, 8) })).filter((v) => v.values.length || v.name?.trim()).slice(0, 60);
@@ -46,7 +51,7 @@ export const saveProduct = async (_: Result, f: FormData): Promise<Result> => ac
   }
   const names = variants.map((v) => v.name.trim().toLowerCase()), twice = names.find((n, i) => names.indexOf(n) !== i); if (twice) throw new ShopError(`Deux variantes portent le même nom : « ${twice} ».`);
   const catNames = cats.length ? (await sql`select name from categories where id = any(${cats})`).map((c) => c.name) : [];
-  const v = { name, sku, kind, description: str(f, "description", 12000), features: sql.json(features), price: promo ?? regular, compare_at: promo !== null ? regular : null, stock, status, featured: bool(f, "featured"), search_text: fold([name, kind, ...catNames, sku ?? ""].join(" ")) };
+  const v = { name, kind, description: str(f, "description", 12000), features: sql.json(features), price: promo ?? regular, compare_at: promo !== null ? regular : null, stock, status, featured: bool(f, "featured"), search_text: fold([name, kind, ...catNames, sku ?? ""].join(" ")) };
   const wanted = slugify(str(f, "slug") || name), slug = await freeSlug("products", wanted, id ?? 0);
   const { pid, dropped } = await sql.begin(async (tx) => {
     let pid = id;
@@ -66,11 +71,16 @@ export const saveProduct = async (_: Result, f: FormData): Promise<Result> => ac
       if (!vr) throw new ShopError("Une variante n'existe plus. Rechargez la page.");
       await tx`delete from variant_values where variant_id = ${vr.id}`; if (x.values.length) await tx`insert into variant_values ${tx(x.values.map((value_id) => ({ variant_id: vr.id, value_id })))}`;
     }
+    if (f.has("sections")) {
+      const ouvertes = emplacements(await publishedSections(tx)).map((e) => e.id), choix = json<unknown[]>(f, "sections", []).map(String).filter((s) => ouvertes.includes(s));
+      await tx`insert into settings (key, value) values ('placements', '{}') on conflict (key) do nothing`; const [s] = await tx`select value from settings where key = 'placements' for update`;
+      await tx`update settings set value = ${tx.json(placer(cleanPlacements(s.value), pid!, choix, ouvertes))} where key = 'placements'`;
+    }
     return { pid: pid!, dropped: before.filter((m) => !images.some((i) => i.id === m)) };
   });
   for (const m of dropped) await removeMediaIfUnused(m);
   await logActivity(a, id ? "modification" : "création", "produit", pid, name);
-  return { ok: id ? "Produit enregistré." : "Produit créé.", id: pid };
+  return { ok: status === "draft" ? "Brouillon enregistré. Il n'est pas visible sur la boutique." : status === "published" ? (id ? "Produit enregistré, en ligne sur la boutique." : "Produit publié sur la boutique.") : "Produit enregistré.", id: pid };
 });
 
 /** Archiver, désactiver, supprimer ou réactiver : aucune donnée n'est perdue, l'état précédent est mémorisé. */

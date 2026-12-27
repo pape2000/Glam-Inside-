@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { clearPhotos, getCategories, pickProducts, type Card, type Category } from "@/lib/shop";
 import { getSettings } from "@/lib/settings";
+import { avecPlacements, placesDe } from "@/lib/classement";
 import type { Section } from "@/lib/section-types";
 import { Icon, Img, Price } from "@/components/ui";
 import { filled, NO_COVER, type Cover } from "@/lib/cover";
@@ -153,8 +154,15 @@ function Editorial({ c, item, wa, brand }: { c: C; item?: Card; wa: string; bran
   );
 }
 
+/** Contenu d'une section, avec en tête les produits placés depuis leur fiche. Ils occupent les places existantes : la section ne s'allonge pas. */
+async function sectionItems(s: Section, seen: number[] = []): Promise<Card[]> {
+  const c = s.content as C, pins = (c.pins ?? []) as number[];
+  if (!pins.length || (s.type === "promotions" && c.layout === "defile" && c.pieces?.length)) return itemsDe(s, seen);
+  const p = (await pickProducts({ ids: pins })).filter((x) => x.available), base = (await itemsDe(s, [...seen, ...p.map((x) => x.id)])).filter((x) => !p.some((y) => y.id === x.id));
+  return c.products?.length ? [...p, ...base] : [...p, ...base].slice(0, placesDe(c));
+}
 /** Produits d'une section automatique. « seen » évite de montrer deux fois le même produit sur la page. */
-export async function sectionItems(s: Section, seen: number[] = []): Promise<Card[]> {
+async function itemsDe(s: Section, seen: number[] = []): Promise<Card[]> {
   const c = s.content as C;
   if (!["products", "new", "bestsellers", "promotions", "featured"].includes(s.type)) return [];
   if (c.products?.length) { const l = await pickProducts({ ids: c.products }); return s.type === "products" && c.onlyAvailable ? l.filter((p) => p.available) : l; }
@@ -163,11 +171,12 @@ export async function sectionItems(s: Section, seen: number[] = []): Promise<Car
   return pickProducts(s.type === "products" ? { category: c.category, limit, onlyAvailable: c.onlyAvailable, exclude: seen } : { mode: s.type === "new" ? "new" : s.type === "bestsellers" ? "best" : s.type === "promotions" ? "promo" : "default", limit, onlyAvailable: s.type === "featured", exclude: seen });
 }
 /** Page d'accueil complète, sections résolues dans l'ordre. */
-export async function RenderHome({ sections, preview }: { sections: Section[]; preview?: boolean }) {
+export async function RenderHome({ sections: brutes, preview }: { sections: Section[]; preview?: boolean }) {
+  const { placements } = await getSettings(), sections = brutes.map((s) => avecPlacements(s, placements));
   const out: { s: Section; items: Card[] }[] = [], ready = new Map<string, Card[]>();
   // Le classement des ventes et les choix faits à la main sont réservés d'abord : les autres rangées montrent autre chose.
-  const main = sections.flatMap((s) => [...((s.content as C).products ?? []), ...((s.content as C).pieces ?? []).flatMap((r: RawPiece) => r.product ?? [])]) as number[];
-  for (const s of sections) if (s.type === "bestsellers" || (s.content as C).products?.length || (s.content as C).pieces?.length) ready.set(String(s.id), await sectionItems(s, s.type === "bestsellers" ? main : []));
+  const main = sections.flatMap((s) => [...((s.content as C).pins ?? []), ...((s.content as C).products ?? []), ...((s.content as C).pieces ?? []).flatMap((r: RawPiece) => r.product ?? [])]) as number[];
+  for (const s of sections) if (s.type === "bestsellers" || (s.content as C).pins?.length || (s.content as C).products?.length || (s.content as C).pieces?.length) ready.set(String(s.id), await sectionItems(s, s.type === "bestsellers" ? main : []));
   const seen = [...ready.values()].flat().map((p) => p.id);
   for (const s of sections) { const items = ready.get(String(s.id)) ?? await sectionItems(s, [...seen]); seen.push(...items.map((p) => p.id)); out.push({ s, items }); }
   return <Apparition>{out.map(({ s, items }) => <div key={s.id} id={preview ? `s-${s.id}` : undefined}><RenderSection s={s} items={items} preview={preview} /></div>)}</Apparition>;
@@ -187,7 +196,7 @@ export async function RenderSection({ s, items: given, preview, cover }: { s: Se
     case "products": case "new": case "bestsellers": case "promotions": case "featured": {
       const items = given ?? (await sectionItems(s));
       // Un classement d'un ou deux produits n'apprend rien au visiteur : il attend trois meilleures ventes.
-      if (s.type === "bestsellers" && !c.products?.length && items.length < 3) return none("il faut au moins trois produits déjà vendus.");
+      if (s.type === "bestsellers" && !c.products?.length && !c.pins?.length && items.length < 3) return none("il faut au moins trois produits déjà vendus.");
       if (c.layout === "defile" && (items.length || c.pieces?.length)) return <DefileSection c={c} items={items} wa={wa} />;
       return items.length ? <Row items={items} c={c} wa={wa} /> : none(s.type === "bestsellers" ? "aucune vente enregistrée pour l'instant." : "aucun produit ne correspond.");
     }

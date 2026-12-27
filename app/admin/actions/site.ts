@@ -1,5 +1,5 @@
 "use server";
-import { BORNES, cleanPresence, contraste } from "@/lib/presence";
+import { BORNES, cleanPresence, contraste, pretendReel } from "@/lib/presence";
 import { act, bool, int, str, type Result } from "@/lib/action";
 import { changeCode, logActivity, logSecurity } from "@/lib/auth";
 import { sauvegarder } from "@/lib/backup";
@@ -59,9 +59,12 @@ export const saveBrand = async (_: Result, f: FormData): Promise<Result> => act(
 export const saveMotion = async (raw: unknown): Promise<Result> => act(async (a) => { await patch("motion", cleanMotion(raw)); await logActivity(a, "modification", "vitesse des animations"); return "Vitesses publiées sur la boutique."; });
 export const saveVisitors = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
   const n = (k: keyof typeof BORNES, l: string) => int(f, k, l, { required: true, min: BORNES[k][0], max: BORNES[k][1] })!;
-  const v = cleanPresence({ publicDisplay: bool(f, "publicDisplay"), refresh: n("refresh", "Mise à jour"), seuil: n("seuil", "Montrer à partir de"), color: str(f, "color", 7), bg: str(f, "bg", 7), position: str(f, "position", 4) });
+  const x = { debutMin: n("debutMin", "Départ le plus bas"), debutMax: n("debutMax", "Départ le plus haut"), pasMin: n("pasMin", "Augmentation minimale"), pasMax: n("pasMax", "Augmentation maximale") };
+  if (x.debutMin > x.debutMax) throw new ShopError("Le départ le plus bas dépasse le départ le plus haut."); if (x.pasMin > x.pasMax) throw new ShopError("L'augmentation minimale dépasse l'augmentation maximale.");
+  const v = cleanPresence({ publicDisplay: bool(f, "publicDisplay"), mode: str(f, "mode", 12), refresh: n("refresh", "Mise à jour"), ...x, plafond: n("plafond", "Nombre à ne pas dépasser"), seuil: n("seuil", "Montrer à partir de"), texte: str(f, "texte", 60), color: str(f, "color", 7), bg: str(f, "bg", 7), position: str(f, "position", 4) });
+  if (v.mode === "simulation" && pretendReel(v.texte)) throw new ShopError("En mode simulé, le texte ne peut pas annoncer des visiteurs réels. Changez le texte, ou choisissez « Visiteurs réels ».");
   if (contraste(v.color, v.bg) < 1.6) throw new ShopError("Le texte et le fond ont presque la même couleur. Choisissez-en deux plus éloignées.");
-  await patch("visitors", v); await logActivity(a, "modification", "compteur de visiteurs", "", v.publicDisplay ? "affiché" : "désactivé"); return v.publicDisplay ? "Compteur enregistré et visible sur la boutique." : "Compteur enregistré et désactivé.";
+  await patch("visitors", v); await logActivity(a, "modification", "compteur de visiteurs", "", v.publicDisplay ? `affiché, ${v.mode === "reel" ? "visiteurs réels" : "simulation"}` : "désactivé"); return v.publicDisplay ? "Compteur enregistré et visible sur la boutique." : "Compteur enregistré et désactivé.";
 });
 export const saveSocial = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
   const id = int(f, "id", "Réseau"), net = NETWORKS.find((n) => n.id === str(f, "icon", 20)); if (!net) throw new ShopError("Choisissez un réseau.");
