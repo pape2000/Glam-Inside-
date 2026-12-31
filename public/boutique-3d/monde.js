@@ -139,6 +139,7 @@ function photo(genre, { map, decoupe, volume, canal }) {
   });
 }
 
+const HAUT = new THREE.Vector3(0, 1, 0);
 export class Monde {
   constructor(toile, { mobile, calme }) {
     this.mobile = mobile; this.calme = calme;
@@ -333,9 +334,9 @@ export class Monde {
     q.t = borne(q.t + q.sens * dt / (this.calme ? .01 : .75), 0, 1); const k = doux(q.t); f.value = k; if (q.sens < 0 && q.t <= 0) { this.poser(true); return; }
     // Le produit occupe la place laissée libre par la fiche, sur téléphone comme sur ordinateur
     const f0 = document.getElementById('fiche').getBoundingClientRect(), W = innerWidth, H = innerHeight; if (f0.width) { const bas = f0.width > W * .8; q.zone = [0, 66, bas ? W : f0.left, bas ? f0.top : H]; }
-    const [x0, y0, x1, y1] = q.zone || [0, 66, W, H], dist = .62, h = Math.tan(this.cam.fov * Math.PI / 360) * dist, u = 2 * h / H, cx = ((x0 + x1) / W - 1), cy = 1 - (y0 + y1) / H, s = Math.min((x1 - x0) * u * .86 / q.p.w, (y1 - y0) * u * .86 / q.p.h);
+    const [x0, y0, x1, y1] = q.zone || [0, 66, W, H], dist = .62, h = Math.tan(this.cam.fov * Math.PI / 360) * dist, u = 2 * h / H, cx = ((x0 + x1) / W - 1), cy = 1 - (y0 + y1) / H, s = Math.min((x1 - x0) * u * .76 / q.p.w, (y1 - y0) * u * .86 / q.p.h);
     const but = new THREE.Vector3(cx * h * this.cam.aspect, cy * h, -dist).applyMatrix4(this.cam.matrixWorld); q.ea = (q.ea ?? 1) + (q.ech - (q.ea ?? 1)) * (1 - Math.exp(-dt * 8));
-    q.gr.position.lerpVectors(q.dep, but, k); q.gr.scale.setScalar((1 + (s - 1) * k) * q.ea); q.gr.rotation.y = q.ang + versAngle(q.ang, this.lacet) * k;
+    q.gr.position.lerpVectors(q.dep, but, k); q.gr.scale.setScalar((1 + (s - 1) * k) * q.ea); q.gr.quaternion.setFromAxisAngle(HAUT, q.ang).slerp(this.cam.quaternion, k); // toujours bien droit face au visiteur : les proportions de la photo sont respectées
     if (q.libre > 0) q.libre -= dt; else if (!this.calme && q.sens > 0 && k === 1) { q.phase += dt; const r = 1 - Math.exp(-dt * 2.2); q.ry += (Math.sin(q.phase * .75) * .46 - q.ry) * r; q.rx += (Math.sin(q.phase * .5) * .06 - q.rx) * r; } q.pivot.rotation.set(q.rx * k, q.ry * k, 0); this.lampes.position.copy(q.gr.position); this.lampes.quaternion.copy(this.cam.quaternion);
   }
 
