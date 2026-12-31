@@ -1,22 +1,29 @@
-<!DOCTYPE html>
+import type { Boutique3D } from "./boutique-3d";
+/** Version des fichiers de la boutique 3D : à changer quand app.js ou style.css changent, pour que les visiteurs reçoivent la nouvelle. */
+const V = 1;
+/** La page de la boutique 3D. Elle n'existe que servie par la route /boutique-3d, qui vérifie d'abord l'interrupteur du gestionnaire. */
+export const pageBoutique3D = (v: Boutique3D) => `<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<base href="/boutique-3d/">
 <title>Glam Inside, boutique virtuelle</title>
-<meta name="claude:search" content="Boutique virtuelle Glam Inside en 3D : on entre dans le magasin rose et doré, on s'y déplace et on regarde les parfums, lunettes, montres et bracelets en rayon. Chaque produit s'ouvre en fiche avec sa vraie photo, son prix et son lien d'achat, puis s'ajoute au panier. Visite virtuelle, showroom 3D, magasin immersif.">
+<meta name="description" content="Entrez dans la boutique Glam Inside en 3D : parfums, lunettes, montres, bracelets et sacs en rayon.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#3a1224">
 <link rel="icon" type="image/webp" href="logo.webp">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&family=Jost:wght@400;500;600&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=${V}">
+<style>:root{--ajout:${v.ajout.fond};--ajout-t:${v.ajout.texte};--achat:${v.achat.fond};--achat-t:${v.achat.texte}}</style>
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
 </head>
-<body class="intro">
+<body class="intro" data-ajouter="${+v.ajouter}" data-acheter="${+v.acheter}" data-fiche="${+v.fiche}">
 <canvas id="toile" tabindex="-1" aria-label="Boutique Glam Inside en trois dimensions. La liste « Tous les produits » donne accès aux mêmes articles."></canvas>
 
 <main id="accueil">
+  <a class="retour-site" href="/">Retour au site</a>
   <div class="photo" aria-hidden="true"></div>
   <div class="bloc">
     <img src="logo.webp" alt="Glam Inside" width="420" height="300">
@@ -62,6 +69,11 @@
 <div id="avis" role="status" aria-live="polite"></div>
 <div id="fondu" aria-hidden="true"></div>
 <noscript><p style="position:fixed;inset:auto 0 0;padding:20px;background:#fff;color:#2a0f1c">La boutique virtuelle a besoin de JavaScript.</p></noscript>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=${V}"></script>
 </body>
-</html>
+</html>`;
+/** Boutique 3D désactivée : rien de la 3D n'est envoyé. */
+export const pageFermee = `<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>Boutique 3D fermée, Glam Inside</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0a0a0a;color:#f7f5f0;font:17px/1.6 system-ui,sans-serif;text-align:center}main{padding:32px;max-width:32rem}h1{font:400 34px/1.15 Didot,"Bodoni 72",Georgia,serif;margin:0 0 12px}a{display:inline-block;margin-top:24px;padding:15px 30px;background:#f7f5f0;color:#0a0a0a;text-decoration:none;border-radius:.3rem}</style></head>
+<body><main><h1>La boutique 3D est fermée pour le moment</h1><p>Tous nos produits restent disponibles sur le site.</p><a href="/">Retour au site</a></main></body></html>`;

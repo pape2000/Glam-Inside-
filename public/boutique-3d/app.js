@@ -2,9 +2,9 @@
 const $ = s => document.querySelector(s), corps = document.body, FCFA = n => n.toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ') + ' FCFA';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const X = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-// Deux usages, une seule boutique : posée sur le site, elle utilise le vrai panier ; ailleurs, elle renvoie vers le site et WhatsApp.
-const SITE = /\/boutique-3d(\/|$)/.test(location.pathname), ADRESSE = 'https://glam-inside-zeta.vercel.app', WHATSAPP = '221784866327', RELEVE = '31 décembre 2026';
-const lien = p => (SITE ? '' : ADRESSE) + '/produit/' + p.slug;
+// Boutons choisis dans le gestionnaire (Sections, onglet Boutique 3D), posés sur la page par le serveur.
+const BOUTONS = { ajouter: corps.dataset.ajouter !== '0', acheter: corps.dataset.acheter !== '0', fiche: corps.dataset.fiche !== '0' };
+const lien = p => '/produit/' + p.slug;
 const RAYONS = [['comptoir', 'Comptoir'], ['parfums', 'Parfums'], ['lunettes', 'Lunettes'], ['montres', 'Montres'], ['bracelets', 'Bracelets et sacs']];
 const LIEUX = { comptoir: [[-.35, -.75], [.05, 2.6, 1.42]], parfums: [[-2.7, -.6], [-4.2, -.6, 1.45]], lunettes: [[2.85, -.2], [2.85, 1.35, 1.5]], montres: [[2.95, -.05], [4.2, -.05, 1.4]], bracelets: [[2.95, -2.1], [4.2, -2.72, 1.35]] };
 const TITRES = { parfums: 'Parfums', lunettes: 'Lunettes', montres: 'Montres', bracelets: 'Bracelets', sacs: 'Sacs et portefeuilles' };
@@ -13,18 +13,18 @@ if (tactile) corps.classList.add('tactile');
 let monde = null, CAT = [], P = {}, retour = null, sans3D = false;
 
 // ---------- Panier ----------
-// lignes : [{ id, q, ligne? }]. Sur le site, c'est le panier réel de la boutique, prix et stocks vérifiés par le serveur.
-const CLE = 'glam-inside-3d-selection'; let panier = [], total = 0, occupe = false; if (!SITE) try { panier = JSON.parse(localStorage.getItem(CLE)) || []; } catch { }
+// C'est le panier réel du site, prix et stocks vérifiés par le serveur : aucun panier ni aucune commande à part.
+let panier = [], total = 0, occupe = false;
 const nombre = () => panier.reduce((s, l) => s + l.q, 0);
-const ranger = () => { if (!SITE) { try { localStorage.setItem(CLE, JSON.stringify(panier)); } catch { } total = panier.reduce((s, l) => s + (P[l.id]?.prix || 0) * l.q, 0); } const n = nombre(); $('#nb').hidden = !n; $('#nb').textContent = n; $('#panier-b').setAttribute('aria-label', n ? `Panier, ${n} article${n > 1 ? 's' : ''}` : 'Panier vide'); };
+const ranger = () => { const n = nombre(); $('#nb').hidden = !n; $('#nb').textContent = n; $('#panier-b').setAttribute('aria-label', n ? `Panier, ${n} article${n > 1 ? 's' : ''}` : 'Panier vide'); };
 const avis = t => { const a = $('#avis'); a.textContent = t; a.classList.add('vu'); clearTimeout(avis.t); avis.t = setTimeout(() => a.classList.remove('vu'), 3200); };
 const recevoir = v => { panier = v.lines.map(l => ({ id: String(l.productId), ligne: l.id, q: l.quantity, nom: l.name, variante: l.variant, prix: l.unitPrice, image: l.imageId, max: l.max, ok: l.available })); total = v.subtotal; ranger(); };
 async function serveur(corpsReq) {
   occupe = true; try { const r = await fetch('/api/cart', corpsReq ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpsReq) } : { cache: 'no-store' }), d = await r.json(); if (d.lines) recevoir(d); else if (d.cart) recevoir(d.cart); if (!r.ok) { avis(d.error || 'Une erreur est survenue.'); return false; } return true; }
   catch { avis('Connexion interrompue. Réessayez.'); return false; } finally { occupe = false; }
 }
-async function ajouter(id) { if (SITE) return serveur({ action: 'add', id: +id, variantId: null, quantity: 1 }); const l = panier.find(l => l.id === id); if (l) l.q = Math.min(10, l.q + 1); else panier.push({ id, q: 1 }); ranger(); return true; }
-async function quantite(i, q) { const l = panier[i]; if (!l) return; if (SITE) { const ok = await serveur({ action: 'quantity', id: l.ligne, quantity: q }), n = panier.find(x => x.ligne === l.ligne); if (ok && n && q > n.q) avis(`Il n'en reste que ${n.q} en stock`); return ok; } if (q < 1) panier.splice(i, 1); else l.q = Math.min(10, q); ranger(); }
+const ajouter = id => serveur({ action: 'add', id: +id, variantId: null, quantity: 1 });
+async function quantite(i, q) { const l = panier[i]; if (!l) return; const ok = await serveur({ action: 'quantity', id: l.ligne, quantity: q }), n = panier.find(x => x.ligne === l.ligne); if (ok && n && q > n.q) avis(`Il n'en reste que ${n.q} en stock`); return ok; }
 
 // ---------- Panneaux ----------
 function ouvrir(el) { for (const q of document.querySelectorAll('.panneau')) if (q !== el) q.hidden = true; if (el.hidden) retour = document.activeElement; el.hidden = false; }
@@ -46,8 +46,8 @@ function dessinerFiche(p, trois) {
   ${vue ? `<button class="vue" data-loupe aria-label="Agrandir la photo"><img src="${esc(p.photos[vue - 1])}" alt="${esc(p.nom)}, photo du produit"><span>Agrandir</span></button>` : ''}
   <div class="photos" role="group" aria-label="Vues du produit">${trois ? `<button class="trois" data-vue="0" aria-pressed="${!vue}">En main</button>` : ''}${p.photos.map((u, i) => `<button data-vue="${i + 1}" aria-pressed="${vue === i + 1}" aria-label="Photo ${i + 1}"><img src="${esc(u)}" alt="" loading="lazy" width="74" height="74"></button>`).join('')}</div>
   ${p.desc ? `<p class="desc">${esc(p.desc)}</p>` : ''}${p.infos.length ? `<dl>${p.infos.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : ''}
-  <p class="demo"><a class="lien" href="${lien(p)}" target="_blank" rel="noopener">Voir la fiche sur le site</a>${SITE ? '' : `<br>Prix du site au ${RELEVE}.`}</p></div>
-  <div class="pied deux">${p.dispo ? `<button class="or" data-ajout>Ajouter au panier</button>${SITE ? '<button class="fin" data-achat>Acheter maintenant</button>' : `<a class="fin" href="${lien(p)}" target="_blank" rel="noopener">Acheter sur le site</a>`}` : '<p>Ce produit vient d’être épuisé.</p>'}</div>`;
+  ${BOUTONS.fiche ? `<p class="demo"><a class="lien" href="${lien(p)}" target="_blank" rel="noopener">Voir la fiche sur le site</a></p>` : ''}</div>
+  <div class="pied${BOUTONS.ajouter && BOUTONS.acheter && p.dispo ? ' deux' : ''}">${p.dispo ? `${BOUTONS.ajouter ? '<button class="or" data-ajout>Ajouter au panier</button>' : ''}${BOUTONS.acheter ? '<button class="fin" data-achat>Acheter maintenant</button>' : ''}` : '<p>Ce produit vient d’être épuisé.</p>'}</div>`;
   f.querySelector('.corps').scrollTop = sc; f.dataset.trois = trois ? 1 : '';
 }
 $('#fiche').addEventListener('click', async e => {
@@ -66,14 +66,13 @@ $('#loupe').addEventListener('click', e => { const i = e.target.closest('img'); 
 
 // ---------- Panier ----------
 function rangerFiche() { if (monde?.inspecte) { monde.poser(); monde.mode = 'visite'; } corps.classList.remove('avec-fiche'); }
-async function panneauPanier() { const el = $('#panier'); rangerFiche(); ouvrir(el); dessinerPanier(); el.querySelector('.croix').focus({ preventScroll: true }); if (SITE) { await serveur(); dessinerPanier(); } }
-const messageWhatsApp = () => 'Bonjour Glam Inside, je souhaite commander :\n' + panier.map(l => `- ${l.q} x ${P[l.id].nom} (${FCFA(P[l.id].prix * l.q)}) ${lien(P[l.id])}`).join('\n') + `\nTotal des articles : ${FCFA(total)}`;
+async function panneauPanier() { const el = $('#panier'); rangerFiche(); ouvrir(el); dessinerPanier(); el.querySelector('.croix').focus({ preventScroll: true }); await serveur(); dessinerPanier(); }
 function dessinerPanier() {
   const el = $('#panier'); let c, p;
   if (!panier.length) { c = `<div class="vide"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg><p>Rien pour le moment. Prenez un produit en rayon et ajoutez-le ici.</p></div>`; p = `<button class="or" data-fin>Continuer la visite</button>`; }
   else {
-    c = panier.map((l, i) => { const a = P[l.id], n = esc(l.nom || a.nom), u = l.prix ?? a.prix, img = l.image && SITE ? `/media/${l.image}/320` : a?.photos[0]; return `<div class="ligne"><img src="${esc(img || '')}" alt="" width="78" height="78"><b>${n}</b><span>${FCFA(u * l.q)}</span><small>${l.ok === false ? `<span class="err">${l.max ? `Il en reste ${l.max}` : 'Plus disponible'}</span>` : l.variante ? esc(l.variante) : SITE ? `${FCFA(u)} l'unité` : `<a class="lien" href="${lien(a)}" target="_blank" rel="noopener" aria-label="Acheter ${n} sur le site">Acheter sur le site</a>`}</small><div class="qte"><button data-moins="${i}" aria-label="Un de moins : ${n}">−</button><span>${l.q}</span><button data-plus="${i}" aria-label="Un de plus : ${n}">+</button></div><button class="ret lien" data-retire="${i}" aria-label="Retirer ${n}">Retirer</button></div>`; }).join('');
-    p = `<div class="tot g"><span>Total des articles</span><span>${FCFA(total)}</span></div>` + (SITE ? `<a class="or" href="/commande">Passer commande</a><a class="lien" href="/panier">Voir le panier du site</a>` : `<a class="or" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent(messageWhatsApp())}" target="_blank" rel="noopener">Commander sur WhatsApp</a><p class="demo">WhatsApp s'ouvre avec votre liste déjà écrite. Rien ne part sans vous. Livraison et prix sont confirmés par la boutique.</p>`);
+    c = panier.map((l, i) => { const a = P[l.id], n = esc(l.nom || a.nom), u = l.prix ?? a.prix, img = l.image ? `/media/${l.image}/320` : a?.photos[0]; return `<div class="ligne"><img src="${esc(img || '')}" alt="" width="78" height="78"><b>${n}</b><span>${FCFA(u * l.q)}</span><small>${l.ok === false ? `<span class="err">${l.max ? `Il en reste ${l.max}` : 'Plus disponible'}</span>` : l.variante ? esc(l.variante) : `${FCFA(u)} l'unité`}</small><div class="qte"><button data-moins="${i}" aria-label="Un de moins : ${n}">−</button><span>${l.q}</span><button data-plus="${i}" aria-label="Un de plus : ${n}">+</button></div><button class="ret lien" data-retire="${i}" aria-label="Retirer ${n}">Retirer</button></div>`; }).join('');
+    p = `<div class="tot g"><span>Total des articles</span><span>${FCFA(total)}</span></div>` + '<a class="or commander" href="/commande">Passer la commande</a><a class="lien" href="/panier">Voir le panier du site</a>';
   }
   el.innerHTML = `<div class="tete"><h2>Votre panier</h2><button class="croix" aria-label="Fermer">${X}</button></div><div class="corps">${c}</div><div class="pied">${p}</div>`;
 }
@@ -139,7 +138,7 @@ function commandes() {
 let repereSol;
 
 // ---------- Démarrage ----------
-/** Sur le site : prix, promotions et disponibilité du moment, lus dans le vrai catalogue. */
+/** Prix, promotions et disponibilité du moment, lus dans le vrai catalogue. */
 async function enDirect() {
   try {
     const r = await fetch('/api/boutique-3d', { cache: 'no-store' }); if (!r.ok) return; const L = new Map((await r.json()).map(p => [String(p.id), p]));
@@ -150,7 +149,7 @@ const bouton = (txt, ok) => { $('#entrer b').textContent = txt; $('#entrer').dis
 function repli(e) { console.warn('3D indisponible', e); sans3D = true; monde = null; corps.classList.remove('pret'); bouton('Voir les produits', true); $('#accueil p').textContent = 'La visite en 3D ne peut pas s’ouvrir sur cet appareil ou avec cette connexion. Tous les produits restent accessibles en liste, avec leurs fiches et le panier.'; }
 async function demarrer() {
   try { CAT = await (await fetch('catalogue.json')).json(); } catch { try { CAT = await (await fetch('catalogue.json')).json(); } catch { bouton('Connexion interrompue, réessayer', true); $('#entrer').onclick = () => location.reload(); return; } }
-  P = Object.fromEntries(CAT.map(p => [p.id, p])); if (!SITE) panier = panier.filter(l => P[l.id] && l.q > 0); ranger(); if (SITE) { serveur(); await enDirect(); }
+  P = Object.fromEntries(CAT.map(p => [p.id, p])); ranger(); serveur(); await enDirect();
   try {
     if (!document.createElement('canvas').getContext('webgl2')) throw new Error('WebGL2 absent');
     const [{ Monde }, THREE] = await Promise.all([import('./monde.js'), import('three')]);

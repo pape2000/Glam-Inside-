@@ -3,7 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { addSection } from "@/app/admin/actions/site";
 import { Icon } from "@/components/ui";
-import { SECTION_TYPES, sectionType } from "@/lib/section-types";
+import { MODELES, sectionType } from "@/lib/section-types";
 import { toast } from "./client";
 import { Thumb } from "./section-thumb";
 type Row = { id: string; type: string; name: string; enabled: boolean };
@@ -11,7 +11,7 @@ type Row = { id: string; type: string; name: string; enabled: boolean };
 export function SectionLibrary({ rows }: { rows: Row[] }) {
   const router = useRouter(), [type, setType] = useState<string | null>(null), [at, setAt] = useState(rows.length), [mobile, setM] = useState(false), [busy, start] = useTransition(), t = type ? sectionType(type)! : null, top = useRef<HTMLDivElement>(null);
   useEffect(() => { top.current?.closest("dialog")?.scrollTo(0, 0); }, [type]);
-  if (!t) return <div ref={top}><p className="mb-5 text-pierre">Choisissez un modèle pour voir son rendu et décider de sa place.</p><ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{SECTION_TYPES.map((x) => <li key={x.type}><button type="button" className="group block w-full rounded-lg text-left" onClick={() => setType(x.type)}><Thumb type={x.type} className="w-full rounded-lg border border-trait transition-colors group-hover:border-noir" /><span className="mt-2 block font-medium">{x.name}</span><span className="block text-sm text-pierre">{x.about}</span></button></li>)}</ul></div>;
+  if (!t) return <div ref={top}><p className="mb-5 text-pierre">Choisissez un modèle pour voir son rendu et décider de sa place.</p><ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{MODELES.map((x) => <li key={x.type}><button type="button" className="group block w-full rounded-lg text-left" onClick={() => setType(x.type)}><Thumb type={x.type} className="w-full rounded-lg border border-trait transition-colors group-hover:border-noir" /><span className="mt-2 block font-medium">{x.name}</span><span className="block text-sm text-pierre">{x.about}</span></button></li>)}</ul></div>;
   const insert = () => start(async () => { const r = await addSection(t.type, at === 0 ? null : rows[at - 1].id); toast(r); if (r.id) router.push(`/admin/sections/${r.id}`); });
   const slot = (i: number) => at === i ? <li className="flex items-center gap-3 rounded-lg bg-noir px-3 py-2.5 text-sm font-medium text-white"><Icon name="plus" className="size-4" />{t.name}</li> : <li><button type="button" onClick={() => setAt(i)} aria-label={`Placer ${i === 0 ? "en tout premier" : `après ${rows[i - 1].name}`}`} className="group flex h-5 w-full items-center gap-2 text-xs text-pierre"><span className="h-px flex-1 bg-trait group-hover:bg-noir" /><span className="opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100">Placer ici</span><span className="h-px flex-1 bg-trait group-hover:bg-noir" /></button></li>;
   return (

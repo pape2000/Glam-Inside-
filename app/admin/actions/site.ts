@@ -1,5 +1,6 @@
 "use server";
 import { BORNES, cleanPresence, contraste, pretendReel } from "@/lib/presence";
+import { cleanBoutique3D } from "@/lib/boutique-3d";
 import { act, bool, int, str, type Result } from "@/lib/action";
 import { changeCode, logActivity, logSecurity } from "@/lib/auth";
 import { sauvegarder } from "@/lib/backup";
@@ -12,7 +13,7 @@ import { NETWORKS, socialUrl } from "@/lib/social";
 const UUID = /^[0-9a-f-]{36}$/;
 /** Insère un modèle à la place choisie : après la section indiquée, ou en tête de page. */
 export const addSection = async (type: string, after?: string | null): Promise<Result> => act(async (a) => {
-  const t = sectionType(type); if (!t) throw new ShopError("Modèle inconnu.");
+  const t = sectionType(type); if (!t || t.type === "boutique3d") throw new ShopError("Modèle inconnu.");
   const content = { ...cleanContent([...t.fields, ...STYLE_FIELDS], t.defaults) };
   const id = await sql.begin(async (tx) => {
     const ids = (await tx`select id from sections order by position, id`).map((r) => r.id as string), at = after === null ? 0 : after && ids.includes(after) ? ids.indexOf(after) + 1 : ids.length;
@@ -27,7 +28,7 @@ export const saveSection = async (id: string, name: string, raw: Record<string, 
   await logActivity(a, "modification", "section", id, name); return "Brouillon enregistré.";
 });
 export const duplicateSection = async (id: string): Promise<Result> => act(async () => {
-  const [s] = await sql`select position from sections where id = ${id}`; if (!s) throw new ShopError("Section introuvable.");
+  const [s] = await sql`select position, type from sections where id = ${id}`; if (!s) throw new ShopError("Section introuvable."); if (s.type === "boutique3d") throw new ShopError("La présentation de la boutique 3D reste unique sur la page.");
   await sql`update sections set position = position + 1 where position > ${s.position}`;
   const [n] = await sql`insert into sections (type, name, content, enabled, position) select type, left(name || ' (copie)', 80), content, enabled, position + 1 from sections where id = ${id} returning id`; return { ok: "Section dupliquée.", id: n.id };
 });
@@ -57,6 +58,12 @@ export const saveBrand = async (_: Result, f: FormData): Promise<Result> => act(
   await logActivity(a, "modification", "identité"); return "Identité mise à jour sur tout le site.";
 });
 export const saveMotion = async (raw: unknown): Promise<Result> => act(async (a) => { await patch("motion", cleanMotion(raw)); await logActivity(a, "modification", "vitesse des animations"); return "Vitesses publiées sur la boutique."; });
+export const saveBoutique3D = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
+  const t = (k: string) => ({ fond: str(f, `${k}Fond`, 7), texte: str(f, `${k}Texte`, 7) }), v = cleanBoutique3D({ actif: bool(f, "actif"), maison: bool(f, "maison"), vitrine: bool(f, "vitrine"), fond: str(f, "fond", 7), texte: str(f, "texte", 7), style: str(f, "style", 10), forme: str(f, "forme", 10), ajouter: bool(f, "ajouter"), acheter: bool(f, "acheter"), fiche: bool(f, "fiche"), ajout: t("ajout"), achat: t("achat") });
+  if (!v.ajouter && !v.acheter) throw new ShopError("Gardez au moins un bouton d'achat : « Ajouter au panier » ou « Acheter maintenant ».");
+  if ([v, v.ajout, v.achat].some((x) => contraste(x.fond, x.texte) < 2)) throw new ShopError("Le texte d'un bouton se confond avec son fond. Choisissez deux couleurs plus éloignées.");
+  await patch("boutique3d", v); await logActivity(a, "modification", "boutique 3D", "", v.actif ? "activée" : "désactivée"); return v.actif ? "Boutique 3D enregistrée et ouverte aux visiteurs." : "Boutique 3D désactivée : plus personne ne peut y entrer.";
+});
 export const saveVisitors = async (_: Result, f: FormData): Promise<Result> => act(async (a) => {
   const n = (k: keyof typeof BORNES, l: string) => int(f, k, l, { required: true, min: BORNES[k][0], max: BORNES[k][1] })!;
   const x = { debutMin: n("debutMin", "Départ le plus bas"), debutMax: n("debutMax", "Départ le plus haut"), pasMin: n("pasMin", "Augmentation minimale"), pasMax: n("pasMax", "Augmentation maximale") };

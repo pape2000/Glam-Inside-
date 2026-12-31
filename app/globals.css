@@ -36,6 +36,8 @@
   .btn-noir { background: var(--color-noir); color: var(--color-ivoire); } .btn-noir:hover:not(:disabled) { background: #33302b; }
   .btn-trait { border-color: currentColor; } .btn-trait:hover:not(:disabled) { background: var(--color-noir); color: var(--color-ivoire); border-color: var(--color-noir); }
     .btn:disabled { opacity: .45; }
+  .btn-3d { background: var(--b3); color: var(--b3t); } .btn-3d:hover { background: color-mix(in srgb, var(--b3) 84%, #fff); }
+  .btn-3d[data-style=contour] { background: transparent; border-color: var(--b3); color: inherit; } .btn-3d[data-style=contour]:hover { background: var(--b3); color: var(--b3t); } .btn-3d[data-forme=arrondi] { border-radius: 2rem; } .btn-3d[data-forme=droit] { border-radius: 0; }
   .sombre .btn-noir { background: #fff; color: var(--color-noir); } .sombre .btn-noir:hover:not(:disabled) { background: var(--color-or-clair); }
   .sombre .btn-trait:hover:not(:disabled) { background: var(--color-ivoire); color: var(--color-noir); border-color: var(--color-ivoire); }
   .lien { background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat; padding-bottom: 2px; transition: background-size .45s var(--ease-luxe); }

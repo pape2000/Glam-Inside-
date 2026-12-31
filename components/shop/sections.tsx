@@ -5,6 +5,7 @@ import { getSettings } from "@/lib/settings";
 import { avecPlacements, placesDe } from "@/lib/classement";
 import type { Section } from "@/lib/section-types";
 import { Icon, Img, Price } from "@/components/ui";
+import { ADRESSE_3D, LIBELLE, type Boutique3D } from "@/lib/boutique-3d";
 import { filled, NO_COVER, type Cover } from "@/lib/cover";
 import { ProductCard } from "./card";
 import { Arrivages } from "./arrivages";
@@ -143,13 +144,25 @@ function Univers({ c, cats, wa }: { c: C; cats: Category[]; wa: string }) {
     </div></Shell>
   );
 }
-function Editorial({ c, item, wa, brand }: { c: C; item?: Card; wa: string; brand?: boolean }) {
+/** Entrée de la boutique 3D. Un lien ordinaire, sans préchargement : rien de la 3D n'est demandé avant le clic. */
+const Ouvrir = ({ v }: { v: Boutique3D }) => <a href={ADRESSE_3D} className="btn btn-3d" data-forme={v.forme} data-style={v.style} style={{ "--b3": v.fond, "--b3t": v.texte } as React.CSSProperties}>{LIBELLE}</a>;
+/** Présentation de la boutique 3D, à la place de l'ancienne section des montres : même composition. */
+function Boutique({ c, v }: { c: C; v: Boutique3D }) {
+  const right = c.side === "droite", alt = "La boutique Glam’Inside en 3D : comptoir, parfums en rayon et enseigne lumineuse";
+  return (
+    <Shell c={c}><div className={`wrap grid items-center gap-10 lg:gap-20 ${right ? "lg:grid-cols-[1.1fr_1fr]" : "lg:grid-cols-[1fr_1.1fr]"}`}>
+      <div data-rv="" className={`photo cadre aspect-square ${right ? "lg:order-2" : ""}`}>{c.image ? <Img id={c.image} alt={alt} sizes="(min-width: 1024px) 45vw, 100vw" /> : <img src="/brand/boutique-3d-960.webp" srcSet="/brand/boutique-3d-640.webp 640w, /brand/boutique-3d-960.webp 960w" sizes="(min-width: 1024px) 45vw, 100vw" alt={alt} width={960} height={960} loading="lazy" decoding="async" className="h-full w-full object-cover" />}</div>
+      <div data-rv="" className="max-w-xl"><h2 className="t2">{c.title}</h2><div className="mt-6 space-y-4 text-lg opacity-85"><Paras text={c.text ?? ""} /></div><div className="mt-10"><Ouvrir v={v} /></div></div>
+    </div></Shell>
+  );
+}
+function Editorial({ c, item, wa, brand, v3 }: { c: C; item?: Card; wa: string; brand?: boolean; v3?: Boutique3D }) {
   const pic = c.image ?? item?.image_id;
   const right = brand || c.side === "droite";
   return (
     <Shell c={c}><div className={`wrap grid items-center gap-10 lg:gap-20 ${pic ? (right ? "lg:grid-cols-[1.1fr_1fr]" : "lg:grid-cols-[1fr_1.1fr]") : ""}`}>
       {pic && <div data-rv="" className={`photo cadre ${brand && c.image ? "aspect-[5/6]" : "aspect-square"} ${right ? "lg:order-2" : ""}`}><Img framed={!c.image} id={pic} alt={c.image ? c.title : item!.name} sizes="(min-width: 1024px) 45vw, 100vw" /></div>}
-      <div data-rv="" className="max-w-xl"><h2 className="t2">{c.title}</h2><div className="mt-6 space-y-4 text-lg opacity-85"><Paras text={c.text ?? ""} /></div>{c.button && <Go to={c.link} wa={wa} className="btn btn-noir mt-10">{c.button}</Go>}</div>
+      <div data-rv="" className="max-w-xl"><h2 className="t2">{c.title}</h2><div className="mt-6 space-y-4 text-lg opacity-85"><Paras text={c.text ?? ""} /></div>{v3 ? <div className="mt-10 flex flex-wrap gap-3 max-sm:grid max-sm:w-fit">{c.button && <Go to={c.link} wa={wa} className="btn btn-noir">{c.button}</Go>}<Ouvrir v={v3} /></div> : c.button && <Go to={c.link} wa={wa} className="btn btn-noir mt-10">{c.button}</Go>}</div>
     </div></Shell>
   );
 }
@@ -201,7 +214,8 @@ export async function RenderSection({ s, items: given, preview, cover }: { s: Se
       return items.length ? <Row items={items} c={c} wa={wa} /> : none(s.type === "bestsellers" ? "aucune vente enregistrée pour l'instant." : "aucun produit ne correspond.");
     }
     case "categories": { const all = await getCategories(), flat = all.flatMap((k) => [k, ...k.children]); const cats = c.categories?.length ? (c.categories as number[]).map((id) => flat.find((k) => k.id === id)).filter((k) => !!k) : all; return cats.length ? <Univers c={c} cats={cats as Category[]} wa={wa} /> : none("aucune catégorie active ne contient de produit."); }
-    case "brand": case "editorial": return <Editorial c={c} wa={wa} brand={s.type === "brand"} item={!c.image && c.products?.length ? (await pickProducts({ ids: c.products.slice(0, 1) }))[0] : undefined} />;
+    case "boutique3d": return site.boutique3d.actif && site.boutique3d.vitrine ? <Boutique c={c} v={site.boutique3d} /> : none("la boutique 3D ou sa section est désactivée, dans Sections, onglet « Boutique 3D ».");
+    case "brand": case "editorial": return <Editorial c={c} wa={wa} brand={s.type === "brand"} v3={s.type === "brand" && site.boutique3d.actif && site.boutique3d.maison ? site.boutique3d : undefined} item={!c.image && c.products?.length ? (await pickProducts({ ids: c.products.slice(0, 1) }))[0] : undefined} />;
     case "gallery": return c.images?.length ? <Shell c={c}><div className="wrap"><Head c={c} wa={wa} /><ul className="columns-2 gap-4 md:columns-3 md:gap-6">{c.images.map((m: C, i: number) => <li key={i} className="mb-4 break-inside-avoid md:mb-6"><figure><div className={`photo ${i % 3 ? "cadre-s" : "cadre"}`} style={{ aspectRatio: i % 2 ? "1" : "4/5" }}>{m.link ? <Go to={m.link} wa={wa} className="block h-full"><Img id={m.image} alt={m.caption} sizes="(min-width:768px) 30vw, 48vw" /></Go> : <Img id={m.image} alt={m.caption} sizes="(min-width:768px) 30vw, 48vw" />}</div>{m.caption && <figcaption className="mt-2 text-sm opacity-75">{m.caption}</figcaption>}</figure></li>)}</ul></div></Shell> : none("ajoutez des images.");
     case "testimonials": { const items = (c.items ?? []).filter((t: C) => t.quote); return items.length ? <Shell c={c}><div className="wrap"><Head c={c} wa={wa} /><ul className="grid gap-x-12 gap-y-12 md:grid-cols-3">{items.map((t: C, i: number) => <li key={i}><figure><blockquote className="font-display text-2xl leading-relaxed">« {t.quote} »</blockquote>{t.author && <figcaption className="mt-4 text-sm opacity-75">{t.author}</figcaption>}</figure></li>)}</ul></div></Shell> : none("ajoutez de vrais avis de clients."); }
     case "newsletter": return <Shell c={c}><div className="wrap grid items-end gap-10 lg:grid-cols-2 lg:gap-20"><div><h2 className="t2">{c.title}</h2>{c.text && <p className="mt-4 max-w-md opacity-80">{c.text}</p>}</div><Newsletter label={c.button || "S'inscrire"} /></div></Shell>;
