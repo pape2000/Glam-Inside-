@@ -15,7 +15,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 
 /* Présentation */
 #accueil{position:fixed;inset:0;display:flex;align-items:flex-end;color:#fff;transition:opacity .7s,visibility .7s;overflow:auto}
-#accueil .photo{position:fixed;inset:0;background:url(accueil.webp) center 42%/cover;transition:opacity 1.2s;z-index:-1}
+#accueil .photo{position:fixed;inset:0;background:url(accueil.webp) center 42%/cover;transition:opacity 1.2s;z-index:-2}
 .pret #accueil .photo{opacity:0}
 #accueil::before{content:'';position:fixed;inset:0;z-index:-1;background:linear-gradient(to top,#2a0819f5 0,#2a0819d9 40%,#2a081950 58%,#2a081900 72%)}
 #accueil .bloc{width:min(620px,100%);margin:auto auto 0 0;padding:24px max(24px,5vw) max(36px,calc(env(safe-area-inset-bottom) + 24px));display:grid;justify-items:start;gap:14px}

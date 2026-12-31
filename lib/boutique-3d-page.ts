@@ -1,6 +1,6 @@
 import type { Boutique3D } from "./boutique-3d";
 /** Version des fichiers de la boutique 3D : à changer quand app.js ou style.css changent, pour que les visiteurs reçoivent la nouvelle. */
-const V = 1;
+const V = 2;
 /** La page de la boutique 3D. Elle n'existe que servie par la route /boutique-3d, qui vérifie d'abord l'interrupteur du gestionnaire. */
 export const pageBoutique3D = (v: Boutique3D) => `<!DOCTYPE html>
 <html lang="fr">
