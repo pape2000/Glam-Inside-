@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Glam Inside, boutique virtuelle</title>
+<meta name="claude:search" content="Boutique virtuelle Glam Inside en 3D : on entre dans le magasin rose et doré, on s'y déplace et on regarde les parfums, lunettes, montres et bracelets en rayon. Chaque produit s'ouvre en fiche avec sa vraie photo, son prix et son lien d'achat, puis s'ajoute au panier. Visite virtuelle, showroom 3D, magasin immersif.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#3a1224">
+<link rel="icon" type="image/webp" href="logo.webp">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,500&family=Jost:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js","three/addons/":"./lib/addons/"}}</script>
+</head>
+<body class="intro">
+<canvas id="toile" tabindex="-1" aria-label="Boutique Glam Inside en trois dimensions. La liste « Tous les produits » donne accès aux mêmes articles."></canvas>
+
+<main id="accueil">
+  <div class="photo" aria-hidden="true"></div>
+  <div class="bloc">
+    <img src="logo.webp" alt="Glam Inside" width="420" height="300">
+    <h1>Entrez, la boutique est ouverte.</h1>
+    <p>Promenez-vous entre les parfums, les lunettes, les montres, les bracelets et les sacs. Touchez ce qui vous plaît pour le voir de près.</p>
+    <button id="entrer" class="or" disabled><span class="jauge"></span><b>Ouverture de la boutique…</b></button>
+    <button id="liste-accueil" class="lien">Voir la liste des produits</button>
+    <small>Les vrais produits de Glam Inside, avec leurs photos et leurs prix.</small>
+  </div>
+</main>
+
+<header id="barre" class="hud">
+  <button id="sortir" class="rond long" aria-label="Sortir de la boutique"><svg viewBox="0 0 24 24"><path d="M14 4h5v16h-5M4 12h11M8 8l-4 4 4 4"/></svg><span>Sortir</span></button>
+  <nav aria-label="Rayons" id="rayons"></nav>
+  <div class="droite">
+    <button id="tous" class="rond" aria-label="Tous les produits"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <button id="aide-b" class="rond" aria-label="Comment se déplacer"><svg viewBox="0 0 24 24"><path d="M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 17.6v.1"/></svg></button>
+    <button id="panier-b" class="rond" aria-label="Panier"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 0 1 6 0"/></svg><i id="nb" hidden></i></button>
+  </div>
+</header>
+
+<div id="manche" class="hud" aria-hidden="true"><i></i></div>
+<div id="nom" class="hud" aria-hidden="true"><b></b><span></span></div>
+
+<section id="aide" class="hud" aria-label="Comment se déplacer">
+  <ul class="ordi">
+    <li><kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> ou les flèches pour marcher</li>
+    <li>Glissez la souris pour regarder autour de vous</li>
+    <li>Cliquez sur le sol pour y aller, sur un produit pour le prendre</li>
+  </ul>
+  <ul class="tel">
+    <li>Le rond en bas à gauche vous fait marcher</li>
+    <li>Glissez le doigt sur l'image pour regarder autour</li>
+    <li>Touchez un produit pour le prendre, le sol pour y aller</li>
+  </ul>
+  <button id="compris" class="or petit">J'ai compris</button>
+</section>
+
+<aside id="fiche" class="panneau" role="dialog" aria-modal="false" aria-labelledby="f-nom" hidden></aside>
+<aside id="panier" class="panneau" role="dialog" aria-modal="true" aria-label="Panier" hidden></aside>
+<aside id="catalogue" class="panneau large" role="dialog" aria-modal="true" aria-label="Tous les produits" hidden></aside>
+<div id="loupe" role="dialog" aria-modal="true" aria-label="Photo en grand" hidden></div>
+<div id="avis" role="status" aria-live="polite"></div>
+<div id="fondu" aria-hidden="true"></div>
+<noscript><p style="position:fixed;inset:auto 0 0;padding:20px;background:#fff;color:#2a0f1c">La boutique virtuelle a besoin de JavaScript.</p></noscript>
+<script type="module" src="app.js"></script>
+</body>
+</html>
